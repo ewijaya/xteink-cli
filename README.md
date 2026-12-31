@@ -10,7 +10,7 @@
 
 **An unofficial XTEINK XT-Cloud CLI, TUI, and MCP server for you and your AI agents.**
 
-Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK reader (`X3`, `X4`, `X4Pro`), export your reading progress & bookmarks to Markdown/JSON, and connect your reader to Claude Code, Codex, and any MCP client.
+Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK reader (`X3`, `X4`, `X4Pro`) running stock **Licorice OS** via XT-Cloud, export your reading progress & bookmarks to Markdown/JSON, and connect your reader to Claude Code, Codex, and any MCP client.
 
 <p>
   <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/ewijaya/xteink-cli?style=flat-square" alt="Go version" /></a>
@@ -39,6 +39,13 @@ Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK re
 
 > [!NOTE]
 > **Unofficial project.** `xteink-cli` is a community-built client for [XT-Cloud](https://xtcloud.xteink.com/device) and is not affiliated with or endorsed by XTEINK.
+
+## Firmware Compatibility
+
+`xteink-cli` is built specifically for XTEINK readers (`X3`, `X4`, `X4Pro`) running official stock **Licorice OS** bound to **XT-Cloud**.
+
+- **Supported:** Stock **Licorice OS (XTOS)** with XT-Cloud enabled (`send`, `tasks`, `devices`, `books`, `bookmarks`, `export`, `tui`, `mcp`, and the headless relay).
+- **Not supported:** Community custom firmwares that do not connect to XT-Cloud, such as **CrossPoint** or **CrossInk**. *(The offline `xteink wallpaper` converter can still generate local `.xth`/`.xtg` files without `--send`.)*
 
 ## Features
 

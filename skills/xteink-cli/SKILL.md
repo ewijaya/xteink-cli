@@ -5,7 +5,9 @@ description: Send e-books, images, fonts, web articles, and text notes to an XTE
 
 # XTEINK XT-Cloud CLI (`xteink`)
 
-Use `xteink` (with `--json` for structured parsing) or the `xteink mcp` tools to interact with the user's XTEINK e-reader via XT-Cloud.
+Use `xteink` (with `--json` for structured parsing) or the `xteink mcp` tools to interact with the user's XTEINK e-reader running stock **Licorice OS** via XT-Cloud.
+
+> **Firmware note:** Cloud sending and library sync require official **Licorice OS** bound to XT-Cloud. Custom firmwares that do not use XT-Cloud (such as **CrossPoint** or **CrossInk**) are not supported, except for offline local wallpaper conversion (`xteink wallpaper` without `--send`).
 
 ## Authentication rule (CRITICAL)
 

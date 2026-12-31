@@ -1,5 +1,11 @@
 # Usage Guide
 
+## Firmware Compatibility
+
+`xteink-cli` works through **XT-Cloud**, so cloud delivery and library features (`send`, `tasks`, `devices`, `books`, `bookmarks`, `export`, `tui`, `mcp`, and the headless relay) require an XTEINK reader (`X3`, `X4`, `X4Pro`) running official stock **Licorice OS** bound to an XT-Cloud account.
+
+Custom firmwares that do not connect to XT-Cloud (such as **CrossPoint** or **CrossInk**) are **not supported** for cloud sending or syncing. (Offline `xteink wallpaper` conversion without `--send` still works locally to produce `.xth`/`.xtg` files.)
+
 ## Authentication & Regions
 
 `xteink-cli` supports both XT-Cloud regions:
