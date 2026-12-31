@@ -1,0 +1,16 @@
+name = "xteink-relay"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Non-secret defaults. Never put XT_TOKEN or RELAY_TOKEN_HASH in this file.
+# Set secrets via `wrangler secret put`:
+#   wrangler secret put XT_TOKEN
+#   wrangler secret put RELAY_TOKEN_HASH
+#   wrangler secret put ALLOWED_DEVICE_ID
+# Optional secrets:
+#   wrangler secret put ALLOWED_DEVICE_TYPE     (default: ESP32S3_X4_TL)
+#   wrangler secret put RELAY_TOKEN_EXPIRES_AT  (RFC3339 UTC timestamp, e.g. 2027-02-01T00:00:00Z)
+#   wrangler secret put XT_REGION               (cc or cn, default: cc)
+[vars]
+ALLOWED_EXTENSIONS = "epub,txt,xtcz"
+MAX_UPLOAD_MB = "50"

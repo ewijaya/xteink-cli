@@ -162,6 +162,32 @@ func runTasksList(parentCtx context.Context, app *App, status, taskType string, 
 	ctx, cancel := context.WithTimeout(parentCtx, 20*time.Second)
 	defer cancel()
 
+	// Scoped relay mode (read-only task delivery status for pinned reader).
+	relayClient, rErr := app.loadRelayClient()
+	if rErr != nil {
+		return rErr
+	}
+	if relayClient != nil {
+		resp, err := relayClient.ListTasks(ctx, status, taskType)
+		if err != nil {
+			return mapError(err)
+		}
+		if app.JSON {
+			return output.WriteJSON(app.Stdout, resp)
+		}
+		if len(resp.Tasks) == 0 {
+			fmt.Fprintf(app.Stdout, "No tasks found for %s.\n", resp.DeviceID)
+			return nil
+		}
+		tw := tabwriter.NewWriter(app.Stdout, 0, 2, 2, ' ', 0)
+		fmt.Fprintln(tw, "TASK_ID\tSTATUS\tTYPE\tSAVE_PATH\tCREATED")
+		for _, t := range resp.Tasks {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
+				t.TaskID, t.Status, t.TaskType, t.SavePath, formatTimeShort(t.CreatedAt))
+		}
+		return tw.Flush()
+	}
+
 	cfg, creds, client, _, err := app.loadConfigAndClient(true)
 	if err != nil {
 		return err

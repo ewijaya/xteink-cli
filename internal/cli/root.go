@@ -22,6 +22,7 @@ type App struct {
 	JSON      bool
 	Region    string
 	BaseURL   string
+	RelayURL  string
 	Device    string
 	Verbose   bool
 	Stdin     io.Reader
@@ -66,6 +67,7 @@ Claude Code, Codex, and other AI agents.`,
 	root.PersistentFlags().BoolVar(&app.JSON, "json", false, "Output machine-readable JSON envelope {ok, data, error}")
 	root.PersistentFlags().StringVar(&app.Region, "region", "", "API region override: cc (overseas) or cn (China)")
 	root.PersistentFlags().StringVar(&app.BaseURL, "base-url", "", "Custom XT-Cloud API base URL override")
+	root.PersistentFlags().StringVar(&app.RelayURL, "relay", "", "Scoped headless relay base URL (uses scoped relay token instead of XT-Cloud credentials)")
 	root.PersistentFlags().StringVarP(&app.Device, "device", "d", "", "Target device ID, name, or alias")
 	root.PersistentFlags().BoolVarP(&app.Verbose, "verbose", "v", false, "Log HTTP requests to stderr (tokens redacted)")
 
@@ -82,6 +84,7 @@ Claude Code, Codex, and other AI agents.`,
 		newExportCmd(app),
 		newWallpaperCmd(app),
 		newTUICmd(app),
+		newRelayCmd(app),
 		newMCPCmd(app),
 		newVersionCmd(app),
 	)
@@ -275,13 +278,19 @@ func mapError(err error) error {
 	if errors.As(err, &cliErr) {
 		return cliErr
 	}
+	if errors.Is(err, auth.ErrSecureStorageUnavailable) {
+		return output.NewError(output.ExitAuth, "secure_storage_unavailable", err.Error(), err)
+	}
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) {
 		exitCode := output.ExitUpstream
 		switch apiErr.Code {
-		case "auth_expired", "auth_failed", "forbidden":
+		case "auth_expired", "auth_failed", "forbidden",
+			"relay_token_missing", "relay_token_invalid", "relay_token_revoked",
+			"relay_token_expired", "upstream_auth_expired", "device_mismatch",
+			"insufficient_scope", "disallowed_extension":
 			exitCode = output.ExitAuth
-		case "not_found":
+		case "not_found", "task_not_found":
 			exitCode = output.ExitNotFound
 		}
 		return output.NewError(exitCode, apiErr.Code, apiErr.Error(), apiErr)

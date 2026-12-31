@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -212,6 +213,9 @@ Google/Apple OAuth accounts (no password):
 func finishLogin(ctx context.Context, app *App, creds *auth.Credentials, user *api.User, region, baseURL string) error {
 	backend, err := app.AuthStore.Save(creds)
 	if err != nil {
+		if errors.Is(err, auth.ErrSecureStorageUnavailable) {
+			return output.NewError(output.ExitAuth, "secure_storage_unavailable", err.Error(), err)
+		}
 		return output.NewError(output.ExitError, "auth_save_failed", err.Error(), err)
 	}
 

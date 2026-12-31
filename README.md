@@ -50,8 +50,9 @@ Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK re
 🖼️ **Native e-ink wallpaper prep** — pure-Go resize, crop, tone tuning, Floyd-Steinberg / Atkinson dithering, and byte-accurate `.xth` (4-level grayscale) & `.xtg` (1-bit) encoding — zero external dependencies ([Wallpaper guide](docs/wallpaper.md))\
 🖥️ **Interactive terminal UI** — full-screen Bubble Tea workspace (`xteink tui`) for books, sending, cloud tasks, and devices ([TUI guide](docs/tui.md))\
 ☁️ **Cloud task queue** — inspect, watch (`--wait` / `tasks watch`), and cancel pending device deliveries\
-🔐 **OS Keychain auth** — stores tokens in macOS Keychain / Secret Service / Windows Credential Manager (`0600` fallback), supports both overseas (`cc`) & China (`cn`) regions, and never accepts passwords as CLI flags\
-🤖 **AI Agent & MCP native** — stable `--json` envelope, semantic exit codes, local `xteink mcp` stdio server with `--allow-dir` & `--read-only` guardrails, and bundled `SKILL.md` ([MCP guide](docs/mcp.md))
+🔐 **Fail-closed secret storage** — stores tokens strictly in OS Keychain or managed secret stores (`systemd` `CREDENTIALS_DIRECTORY` / `XTEINK_SECRET_DIR`), failing safely instead of writing plaintext files; supports overseas (`cc`) & China (`cn`) regions\
+🛰️ **Headless scoped relay** — self-host `xteink relay serve` (VPS + Cloudflare Tunnel) or deploy the zero-VPS [Cloudflare Worker](deploy/cloudflare-worker/) so cloud assistants (**ChatGPT Dots**, **Claude Duet**) can push EPUBs/URLs and check tasks without ever seeing your XT-Cloud credentials ([Headless Relay guide](docs/headless-relay.md))\
+🤖 **AI Agent & MCP native** — stable `--json` envelope, semantic exit codes, local `xteink mcp` stdio server + scoped Remote MCP (`/mcp`), and bundled `SKILL.md` ([MCP guide](docs/mcp.md))
 
 ---
 
@@ -266,6 +267,7 @@ Every CLI command supports `--json` returning `{ "ok": true, "data": ... }` or `
 | [Terminal interface](docs/tui.md) | `xteink tui` tabs, filters, bookmark viewer, keybindings |
 | [Wallpaper prep](docs/wallpaper.md) | Native `.xth`/`.xtg` specs, dithering, fit modes, tuning |
 | [MCP server](docs/mcp.md) | Agent setup, `--allow-dir`, `--read-only`, tool schemas |
+| [Headless relay](docs/headless-relay.md) | Serverless Cloudflare Worker & VPS relay for ChatGPT Dots / Claude Duet, setup & revocation |
 
 ---
 

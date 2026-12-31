@@ -1,0 +1,37 @@
+# Example hardened systemd unit for self-hosting `xteink relay serve` on a Linux VPS / Pi
+# behind Cloudflare Tunnel (`cloudflared`) or a local reverse proxy.
+#
+# Encrypt your XT-Cloud credentials once with systemd-creds (no plaintext file on disk):
+#   sudo install -d -m 0700 /etc/credstore.encrypted
+#   xteink login ...  # or pipe JSON into systemd-creds encrypt
+#   sudo systemd-creds encrypt --name=xteink-credentials.json - /etc/credstore.encrypted/xteink-credentials.json
+#
+# Replace <YOUR_DEVICE_ID> and install to /etc/systemd/system/xteink-relay.service.
+
+[Unit]
+Description=Scoped XTEINK XT-Cloud Headless Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=xteink-relay
+ConfigurationDirectory=xteink-relay
+Environment=XTEINK_NO_KEYRING=1
+Environment=XTEINK_CONFIG_DIR=/var/lib/xteink-relay
+LoadCredentialEncrypted=xteink-credentials.json:/etc/credstore.encrypted/xteink-credentials.json
+ExecStart=/usr/local/bin/xteink relay serve --listen 127.0.0.1:18766 --device <YOUR_DEVICE_ID> --allow-ext epub,txt,xtcz --max-mb 50 --rpm 20
+Restart=on-failure
+RestartSec=5s
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

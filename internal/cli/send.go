@@ -10,6 +10,7 @@ import (
 
 	"github.com/ewijaya/xteink-cli/internal/api"
 	"github.com/ewijaya/xteink-cli/internal/output"
+	"github.com/ewijaya/xteink-cli/internal/relay"
 	"github.com/spf13/cobra"
 )
 
@@ -67,6 +68,51 @@ func newSendCmd(app *App) *cobra.Command {
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
+
+			// Scoped relay mode (headless assistant -> VPS relay or Cloudflare Worker).
+			relayClient, rErr := app.loadRelayClient()
+			if rErr != nil {
+				return rErr
+			}
+			if relayClient != nil {
+				if cmd.Flags().Changed("text") {
+					return output.NewError(output.ExitUsage, "unsupported_in_relay_mode", "scoped relay allows only file (.epub/.txt/.xtcz) and --url sends", nil)
+				}
+				if dryRun {
+					return output.NewError(output.ExitUsage, "unsupported_in_relay_mode", "--dry-run is not supported in --relay mode", nil)
+				}
+				var relayResults []*relay.SafePushResponse
+				if targetURL != "" {
+					if err := relay.ValidatePublicHTTPURL(targetURL); err != nil {
+						return output.NewError(output.ExitUsage, "invalid_url", err.Error(), err)
+					}
+					clean := enableClean && !noClean
+					res, err := relayClient.SendURL(ctx, targetURL, saveTo, clean, summary)
+					if err != nil {
+						return mapError(err)
+					}
+					relayResults = append(relayResults, res)
+				} else {
+					for _, path := range args {
+						res, err := relayClient.SendFile(ctx, path, saveTo)
+						if err != nil {
+							return mapError(err)
+						}
+						relayResults = append(relayResults, res)
+					}
+				}
+				if app.JSON {
+					if len(relayResults) == 1 {
+						return output.WriteJSON(app.Stdout, relayResults[0])
+					}
+					return output.WriteJSON(app.Stdout, map[string]any{"results": relayResults, "count": len(relayResults)})
+				}
+				for _, r := range relayResults {
+					fmt.Fprintf(app.Stdout, "Queued via relay (%s) -> %s: %s (task_id=%s)\n",
+						r.Status, r.DeviceID, r.SavePath, r.TaskID)
+				}
+				return nil
+			}
 
 			cfg, creds, client, _, err := app.loadConfigAndClient(true)
 			if err != nil {
