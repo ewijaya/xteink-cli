@@ -286,7 +286,7 @@ Every CLI command supports `--json` returning `{ "ok": true, "data": ... }` or `
 - [x] **v0.1** — Auth (email/password + OAuth token), Keychain storage, `doctor`, `devices`, `send` (files, URLs, notes), `tasks`, `--json`, `mcp`, `SKILL.md`
 - [x] **v0.2** — Interactive Bubble Tea TUI (`xteink tui`), `docs/` guides, logo branding & TUI preview
 - [x] **v0.3** — Reading progress & bookmarks (`books`, `bookmarks`, `export` to Markdown/split vault/JSON), pure-Go native `.xth`/`.xtg` wallpaper prep (`wallpaper`)
-- [ ] **v0.4** — Tagged GitHub Release binaries via GoReleaser + `ewijaya/homebrew-tap` formula publishing
+- [x] **v0.4** — Published [release binaries](https://github.com/ewijaya/xteink-cli/releases/tag/v0.1.0) and the [Homebrew formula](https://github.com/ewijaya/homebrew-tap/blob/main/Formula/xteink-cli.rb) for v0.1.0. [GoReleaser workflow](.github/workflows/release.yml) configured for manual runs.
 
 ## License
 
