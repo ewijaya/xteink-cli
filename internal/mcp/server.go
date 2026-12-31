@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/ewijaya/xteink-cli/internal/api"
+	"github.com/ewijaya/xteink-cli/internal/export"
 	"github.com/ewijaya/xteink-cli/internal/version"
+	"github.com/ewijaya/xteink-cli/internal/wallpaper"
 )
 
 const (
@@ -31,6 +33,10 @@ type Service interface {
 	PushText(ctx context.Context, device *api.Device, text, title, overrideTo string, dryRun bool) (*api.PushResult, error)
 	ListTasks(ctx context.Context, device *api.Device, status, taskType string, page, pageSize int) (*api.TaskListResponse, error)
 	CancelTask(ctx context.Context, taskID string, device *api.Device) error
+	ListBooks(ctx context.Context, search string, finishedOnly bool) (*api.ReadingBooksResponse, error)
+	GetBookmarks(ctx context.Context, bookQuery string, includeEmpty bool) (string, []api.Bookmark, error)
+	ExportReading(ctx context.Context, bookFilter string, bookmarksOnly, includeEmpty bool) (*export.LibraryExport, error)
+	PrepWallpaper(ctx context.Context, inputPath, outPath string, opts wallpaper.Options, send bool, device *api.Device, saveTo string) (map[string]any, error)
 }
 
 // Options configures MCP server restrictions.
@@ -219,10 +225,63 @@ func (s *Server) tools() []toolDefinition {
 				},
 			},
 		},
+		{
+			Name:        "list_books",
+			Description: "List books in the user's XT-Cloud reading library with progress percentage and reading duration.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"search":   map[string]any{"type": "string", "description": "Optional substring filter on book title."},
+					"finished": map[string]any{"type": "boolean", "description": "Only return finished books."},
+				},
+			},
+		},
+		{
+			Name:        "get_bookmarks",
+			Description: "Fetch bookmarks and text excerpts for a specific book (or list bookmarked books when book is omitted).",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"book":          map[string]any{"type": "string", "description": "Book title or substring query."},
+					"include_empty": map[string]any{"type": "boolean", "description": "Include location-only bookmarks without excerpt text."},
+				},
+			},
+		},
+		{
+			Name:        "export_reading",
+			Description: "Export reading progress and bookmarks as Markdown or structured JSON.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"format":         map[string]any{"type": "string", "description": "md (default) or json."},
+					"book":           map[string]any{"type": "string", "description": "Optional book title substring filter."},
+					"bookmarks_only": map[string]any{"type": "boolean", "description": "Only include books that have bookmarks."},
+					"include_empty":  map[string]any{"type": "boolean", "description": "Include location-only bookmarks."},
+				},
+			},
+		},
 	}
 
 	if !s.opts.ReadOnly {
 		list = append(list,
+			toolDefinition{
+				Name:        "prep_wallpaper",
+				Description: "Resize, dither, and encode an image into native XTEINK .xth (4-level) or .xtg (1-bit) wallpaper format, optionally pushing it to the reader.",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path":        map[string]any{"type": "string", "description": "Local input image path (PNG, JPG, GIF, BMP, WebP)."},
+						"out":         map[string]any{"type": "string", "description": "Optional output file path."},
+						"format":      map[string]any{"type": "string", "description": "xth (default), xtg, png, bmp, or jpg."},
+						"fit":         map[string]any{"type": "string", "description": "cover (default), contain, or stretch."},
+						"dither_algo": map[string]any{"type": "string", "description": "floyd (default) or atkinson."},
+						"send":        map[string]any{"type": "boolean", "description": "Push the prepared wallpaper directly to the device."},
+						"device":      map[string]any{"type": "string", "description": "Target device ID, name, or alias when send=true."},
+						"to":          map[string]any{"type": "string", "description": "Optional save path on device."},
+					},
+					"required": []string{"path"},
+				},
+			},
 			toolDefinition{
 				Name:        "send_file",
 				Description: "Upload a local e-book, image, font, or app file to XT-Cloud and queue it for delivery to an XTEINK device.",
@@ -440,6 +499,104 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 			return errResult(err)
 		}
 		return jsonResult(map[string]any{"cancelled": true, "task_id": args.TaskID, "at": time.Now().UTC().Format(time.RFC3339)})
+
+	case "list_books":
+		var args struct {
+			Search   string `json:"search"`
+			Finished bool   `json:"finished"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		res, err := s.svc.ListBooks(ctx, args.Search, args.Finished)
+		if err != nil {
+			return errResult(err)
+		}
+		return jsonResult(res)
+
+	case "get_bookmarks":
+		var args struct {
+			Book         string `json:"book"`
+			IncludeEmpty bool   `json:"include_empty"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		bookName, items, err := s.svc.GetBookmarks(ctx, args.Book, args.IncludeEmpty)
+		if err != nil {
+			return errResult(err)
+		}
+		return jsonResult(map[string]any{"book_name": bookName, "count": len(items), "bookmarks": items})
+
+	case "export_reading":
+		var args struct {
+			Format        string `json:"format"`
+			Book          string `json:"book"`
+			BookmarksOnly bool   `json:"bookmarks_only"`
+			IncludeEmpty  bool   `json:"include_empty"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		lib, err := s.svc.ExportReading(ctx, args.Book, args.BookmarksOnly, args.IncludeEmpty)
+		if err != nil {
+			return errResult(err)
+		}
+		if strings.EqualFold(args.Format, "json") {
+			return jsonResult(lib)
+		}
+		return toolResult{Content: []contentItem{{Type: "text", Text: export.RenderMarkdown(lib)}}}
+
+	case "prep_wallpaper":
+		if s.opts.ReadOnly {
+			return errResult(errors.New("server is running in --read-only mode"))
+		}
+		var args struct {
+			Path       string `json:"path"`
+			Out        string `json:"out"`
+			Format     string `json:"format"`
+			Fit        string `json:"fit"`
+			DitherAlgo string `json:"dither_algo"`
+			Send       bool   `json:"send"`
+			Device     string `json:"device"`
+			To         string `json:"to"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if strings.TrimSpace(args.Path) == "" {
+			return errResult(errors.New("path is required"))
+		}
+		if err := s.checkAllowDir(args.Path); err != nil {
+			return errResult(err)
+		}
+		var dev *api.Device
+		if args.Send {
+			var dErr error
+			dev, dErr = s.svc.ResolveDevice(ctx, args.Device)
+			if dErr != nil {
+				return errResult(dErr)
+			}
+		}
+		opts := wallpaper.DefaultOptions()
+		if args.Format != "" {
+			opts.Format = args.Format
+		}
+		if args.Fit != "" {
+			opts.Fit = args.Fit
+		}
+		if args.DitherAlgo != "" {
+			opts.DitherAlgo = args.DitherAlgo
+		}
+		if dev != nil && dev.ScreenWidth > 0 && dev.ScreenHeight > 0 {
+			opts.Width = dev.ScreenWidth
+			opts.Height = dev.ScreenHeight
+		}
+		res, err := s.svc.PrepWallpaper(ctx, args.Path, args.Out, opts, args.Send, dev, args.To)
+		if err != nil {
+			return errResult(err)
+		}
+		return jsonResult(res)
 
 	default:
 		return errResult(fmt.Errorf("unknown tool %q", name))

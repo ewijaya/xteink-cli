@@ -1,6 +1,6 @@
 ---
 name: xteink-cli
-description: Send e-books, images, fonts, web articles, and text notes to an XTEINK e-reader (X3, X4, X4Pro) via the `xteink` CLI or `xteink mcp` server. Use when the user asks to push files, URLs, or text to their XTEINK device, check bound devices, or inspect/cancel XT-Cloud delivery tasks.
+description: Send e-books, images, fonts, web articles, and text notes to an XTEINK e-reader (X3, X4, X4Pro), export reading progress and bookmarks, prepare e-ink wallpapers (.xth/.xtg), or launch the TUI via the `xteink` CLI or `xteink mcp` server.
 ---
 
 # XTEINK XT-Cloud CLI (`xteink`)
@@ -23,26 +23,36 @@ Use `xteink` (with `--json` for structured parsing) or the `xteink mcp` tools to
    ```
    If multiple devices are bound, pass `--device <device_id>` explicitly on every command.
 
-2. **Send a file (EPUB, TXT, XTCZ, PNG/JPG, TTF/XTSF, XTAPP):**
+2. **Send a file (EPUB, TXT, XTCZ, PNG/JPG, XTH/XTG, TTF/XTSF, XTAPP):**
    ```bash
    xteink send ./book.epub --device <device_id> --json
    ```
    Preview without uploading first with `--dry-run`.
 
-3. **Send a web article:**
+3. **Send a web article or text note:**
    ```bash
-   xteink send --url "https://example.com/essay" --device <device_id> --json
-   ```
-   Add `--summary` only if the user asks for an AI summary.
-
-4. **Send a text note or excerpt:**
-   ```bash
-   xteink send --text "Excerpt text..." --title "My Note" --device <device_id> --json
+   xteink send --url 'https://example.com/essay' --device <device_id> --json
+   xteink send --text 'Excerpt text...' --title 'My Note' --device <device_id> --json
    ```
 
-5. **Check or cancel cloud delivery tasks:**
+4. **Check or cancel cloud delivery tasks:**
    ```bash
    xteink tasks --device <device_id> --json
    xteink tasks rm <task_id> --device <device_id> --json
    ```
    Remember that `send` queues a task (`status: pending` / `queued`); the reader downloads it when online.
+
+5. **Inspect reading progress, bookmarks, and export notes:**
+   ```bash
+   xteink books --json
+   xteink bookmarks --json
+   xteink bookmarks "Book Title" --json
+   xteink export --format md --out reading-notes.md
+   xteink export --split --out ./reading-vault
+   ```
+
+6. **Prepare native e-ink wallpapers (`.xth` 4-level / `.xtg` 1-bit) and push:**
+   ```bash
+   xteink wallpaper ./photo.jpg --format xth --dither-algo atkinson --preview ./preview.png
+   xteink wallpaper ./photo.jpg --send --device <device_id> --json
+   ```

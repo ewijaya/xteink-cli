@@ -1,37 +1,66 @@
-# xteink-cli
+<div align="center">
 
-An unofficial XTEINK XT-Cloud CLI and MCP server for you and your AI agents.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/logo-light.png">
+  <img src="docs/logo-light.png" alt="xteink-cli" width="280">
+</picture>
 
-Send e-books, images, fonts, web articles, and text notes straight to your XTEINK e-reader (`X3`, `X4`, `X4Pro`, etc.) from your terminal, scripts, or AI coding agents (Claude Code, Codex, Antigravity, and any MCP client).
+<br />
+
+**An unofficial XTEINK XT-Cloud CLI, TUI, and MCP server for you and your AI agents.**
+
+Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK reader (`X3`, `X4`, `X4Pro`), export your reading progress & bookmarks to Markdown/JSON, and connect your reader to Claude Code, Codex, and any MCP client.
+
+<p>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/ewijaya/xteink-cli?style=flat-square" alt="Go version" /></a>
+  <a href="https://github.com/ewijaya/xteink-cli/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ewijaya/xteink-cli/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://github.com/ewijaya/xteink-cli/releases"><img src="https://img.shields.io/github/v/release/ewijaya/xteink-cli?style=flat-square&include_prereleases" alt="Release" /></a>
+  <a href="docs/mcp.md"><img src="https://img.shields.io/badge/MCP-stdio%20server-E85D2A?style=flat-square" alt="MCP Server" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p>
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#terminal-interface">Terminal UI</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#reading-progress--bookmarks-export">Reading &amp; Export</a> ·
+  <a href="#e-ink-wallpaper-prep">Wallpaper Prep</a> ·
+  <a href="#agent--mcp-setup">Agent &amp; MCP</a> ·
+  <a href="#documentation">Docs</a>
+</p>
+
+</div>
+
+<p align="center">
+  <img src="docs/tui-preview.svg" width="100%" alt="xteink tui showing reading progress, tabs, and keyboard controls" />
+</p>
 
 > [!NOTE]
-> **Unofficial project.** `xteink-cli` is a community-built client for `xtcloud.xteink.com` and is not affiliated with or endorsed by XTEINK.
+> **Unofficial project.** `xteink-cli` is a community-built client for [XT-Cloud](https://xtcloud.xteink.com/device) and is not affiliated with or endorsed by XTEINK.
 
 ## Features
 
-- **Send files** (`xteink send ./book.epub`) — e-books (`.epub`, `.txt`, `.xtc`, `.xtch`, `.xtcz`, `.pdf`, `.mobi`, `.azw3`), images (`.png`, `.jpg`, `.bmp`, `.xtg`, `.xth`), fonts (`.ttf`, `.otf`, `.xtf`, `.xtsf`), and `.xtapp` packages via Aliyun OSS signed upload + instant-upload deduplication.
-- **Send web links** (`xteink send --url https://...`) — extract readable web page text via XT-Cloud (with optional `--summary` and `--no-clean`).
-- **Send notes & clipboard text** (`xteink send --text "..."` or `pbpaste | xteink send --text -`) — packages UTF-8 text as `.txt` and pushes it directly to `/Pushed Books/`.
-- **Device & task queue control** — list bound devices, set defaults/aliases, inspect cloud delivery tasks, wait for completion (`--wait` / `tasks watch`), or cancel queued tasks.
-- **Secure credential storage** — interactive login stores tokens in the OS Keychain (macOS Keychain, Secret Service, Windows Credential Manager) with a `0600` file fallback. Passwords are never accepted as CLI flags.
-- **AI Agent native** — `--json` envelope (`{ok, data, error}`), semantic exit codes, built-in `xteink mcp` stdio server (with `--read-only` and `--allow-dir` guardrails, and intentionally no `login` tool), plus a bundled `SKILL.md`.
-- **Both regions supported** — auto-detects or targets overseas (`api-prod.xteink.cc`) and China (`api-prod.xteink.cn`).
+📤 **Send files to device** — push `.epub`, `.txt`, `.xtc`, `.xtch`, `.xtcz`, `.pdf`, `.mobi`, `.azw3`, images, fonts (`.ttf`, `.otf`, `.xtf`, `.xtsf`), and `.xtapp` packages via Aliyun OSS signed uploads with instant-upload deduplication\
+🌐 **Send web links** — extract clean readable article text from any URL (with optional `--summary`)\
+📝 **Send notes & clipboard** — push quick notes or pipe `pbpaste` directly into `/Pushed Books/`\
+📚 **Reading progress & bookmarks** — browse your entire XT-Cloud library, reading time, completion stats, and saved excerpts\
+🗂️ **Markdown & JSON export** — export reading progress & bookmarks to a single Notion/Obsidian Markdown file, a `--split` per-book vault with YAML frontmatter, or structured JSON\
+🖼️ **Native e-ink wallpaper prep** — pure-Go resize, crop, tone tuning, Floyd-Steinberg / Atkinson dithering, and byte-accurate `.xth` (4-level grayscale) & `.xtg` (1-bit) encoding — zero external dependencies ([Wallpaper guide](docs/wallpaper.md))\
+🖥️ **Interactive terminal UI** — full-screen Bubble Tea workspace (`xteink tui`) for books, sending, cloud tasks, and devices ([TUI guide](docs/tui.md))\
+☁️ **Cloud task queue** — inspect, watch (`--wait` / `tasks watch`), and cancel pending device deliveries\
+🔐 **OS Keychain auth** — stores tokens in macOS Keychain / Secret Service / Windows Credential Manager (`0600` fallback), supports both overseas (`cc`) & China (`cn`) regions, and never accepts passwords as CLI flags\
+🤖 **AI Agent & MCP native** — stable `--json` envelope, semantic exit codes, local `xteink mcp` stdio server with `--allow-dir` & `--read-only` guardrails, and bundled `SKILL.md` ([MCP guide](docs/mcp.md))
+
+---
 
 ## Install
 
-### From source (Go 1.24+)
+### Go install (macOS / Linux / Windows)
 
 ```bash
 go install github.com/ewijaya/xteink-cli/cmd/xteink@latest
-```
-
-Or build locally:
-
-```bash
-git clone https://github.com/ewijaya/xteink-cli.git
-cd xteink-cli
-make build
-./bin/xteink version
 ```
 
 ### Homebrew (once tagged release is published)
@@ -40,69 +69,156 @@ make build
 brew install ewijaya/tap/xteink-cli
 ```
 
-## Quick Start
+### Install script (macOS / Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ewijaya/xteink-cli/main/install.sh | sh
+```
+
+### Build from source
+
+```bash
+git clone https://github.com/ewijaya/xteink-cli.git
+cd xteink-cli
+make build
+./bin/xteink version
+```
+
+---
+
+## Quick start
 
 ### 1. Sign in
 
-**Email/phone + password accounts:**
+**Email or phone + password:**
 
 ```bash
 xteink login
-# or specify email and read password from stdin in scripts:
-printf '%s\n' "$XTEINK_PASSWORD" | xteink login --email you@example.com --password-stdin
 ```
 
-Add `--remember` if you want `xteink` to store your password in the OS Keychain so it can silently re-authenticate when your JWT expires (~14 days).
+Add `--remember` to let `xteink` store your password in the OS Keychain for automatic silent re-login when your ~14-day JWT expires.
 
 **Google / Apple Sign-In accounts (no password):**
 
-1. Sign in at `https://xtcloud.xteink.com/device` in your browser.
-2. Open DevTools Console and copy `localStorage.getItem('xt_token')`.
-3. Import it without exposing the token in shell history:
+Sign in at `https://xtcloud.xteink.com/device`, copy `localStorage.getItem('xt_token')` from DevTools Console, and import it securely:
 
 ```bash
 xteink login --token -
 ```
 
-### 2. Verify setup & devices
+### 2. Verify your account & XTEINK device
 
 ```bash
 xteink doctor
 xteink devices
-xteink devices use "XTEINK X4Pro"
 ```
 
-### 3. Send content to your e-reader
+### 3. Send your first file, link, or note
 
 ```bash
-# Send e-books, images, or fonts (auto-routed to /Pushed Books, /Pushed Images, /Pushed Fonts)
-xteink send ./essay.epub
-xteink send ./cover.png --to "/Pushed Images"
-xteink send ./book.epub --dry-run
-
-# Extract and send a web page
-xteink send --url "https://paulgraham.com/read.html"
-xteink send --url "https://example.com/article" --summary
-
-# Send a quick note or clipboard text
-xteink send --text "Notes from today's meeting" --title "Meeting Notes"
-pbpaste | xteink send --text - --title "Clipboard"
-
-# Inspect or watch the cloud delivery queue
-xteink tasks
-xteink tasks watch
-xteink tasks rm <task-id>
+xteink send ./book.epub
+xteink send --url 'https://paulgraham.com/read.html'
+xteink send --text 'Hello from xteink-cli' --title 'Quick Note'
 ```
 
-> **Note:** XT-Cloud uses a cloud delivery queue. `xteink send` reports `queued` as soon as the task is created; your e-reader downloads it when online. Use `--wait` or `xteink tasks watch` to monitor completion.
+> [!TIP]
+> XT-Cloud delivers through a cloud queue. `xteink send` returns `queued` (`pending`) immediately and your reader pulls the file when online. Pass `--wait` or run `xteink tasks watch` to monitor delivery.
 
-## AI Agent Integration
+---
 
-Sign in yourself in a terminal first (`xteink login`) so credentials never enter agent chat logs.
+## Terminal interface
 
-### MCP Server (`xteink mcp`)
+Launch the full-screen interactive workspace:
 
-Register `xteink mcp` as a local stdio MCP server:
+```bash
+xteink tui
+```
+
+| Key | Action |
+| --- | --- |
+| `1`–`4` or `Tab` | Switch views: **Books**, **Send**, **Tasks**, **Devices** |
+| `j` / `k` or `↑` / `↓` | Move selection |
+| `/` | Filter books by title |
+| `Enter` | Open bookmarks (Books), send (Send), or set default device (Devices) |
+| `e` | Export selected book + bookmarks to Markdown |
+| `Ctrl+T` | Cycle Send mode (**File Path** / **Web URL** / **Text Note**) |
+| `x` | Cancel selected cloud task (Tasks) |
+| `r` | Refresh from XT-Cloud |
+| `q` | Quit |
+
+See [Terminal interface](docs/tui.md) for full details.
+
+---
+
+## Commands
+
+Every command supports `--json` for scripts and AI agents, `-d/--device` to target a specific reader, and `-v/--verbose` for redacted HTTP tracing.
+
+| Task | Command |
+| --- | --- |
+| Sign in (email/password or `--token -`) | `xteink login` |
+| Diagnose API, auth, devices & queue | `xteink doctor` |
+| Show signed-in account & JWT expiry | `xteink whoami` |
+| List bound devices / set default | `xteink devices` · `xteink devices use "XTEINK X4Pro"` |
+| Send e-book, image, font, or `.xtapp` | `xteink send ./book.epub` |
+| Preview upload & MD5 without sending | `xteink send ./book.epub --dry-run` |
+| Extract & send a web page | `xteink send --url 'https://example.com/essay'` |
+| Send a quick note or piped stdin | `pbpaste \| xteink send --text - --title 'Clipboard'` |
+| Inspect, watch, or cancel cloud tasks | `xteink tasks` · `xteink tasks watch` · `xteink tasks rm <id>` |
+| View reading library & progress | `xteink books` · `xteink books --search "Christie"` |
+| View bookmarked books / excerpts | `xteink bookmarks` · `xteink bookmarks "Monte Cristo"` |
+| Export reading notes to Markdown/JSON | `xteink export --out reading.md` · `xteink export --split --out ./vault` |
+| Prepare `.xth`/`.xtg` wallpaper & send | `xteink wallpaper ./photo.jpg --dither-algo atkinson --send` |
+| Launch interactive TUI | `xteink tui` |
+| Run stdio MCP server | `xteink mcp` |
+
+---
+
+## Reading progress & bookmarks export
+
+Export your complete reading library (progress %, reading time, finished status) and all saved bookmarks/excerpts directly into **Obsidian**, **Notion**, **Calibre**, or agent pipelines:
+
+```bash
+# Single Obsidian/Notion-ready Markdown document with summary table + excerpts
+xteink export --out reading-notes.md
+
+# Split vault: INDEX.md + one YAML-frontmatter .md file per book
+xteink export --split --out ./reading-vault
+
+# Machine-readable JSON export
+xteink export --format json --out library.json
+
+# Filter to one book or only books with bookmarks
+xteink export --book "Monte Cristo" --out monte-cristo.md
+xteink export --bookmarks-only --out highlights.md
+```
+
+---
+
+## E-ink wallpaper prep
+
+Pure-Go e-ink image processor with zero external binaries — outputs native **`.xth`** (2-bit 4-level grayscale) and **`.xtg`** (1-bit monochrome) files byte-compatible with XT-Cloud's Image Maker, sized to your bound device (`480×800` for X4/X4Pro, `528×792` for X3):
+
+```bash
+# Convert any PNG/JPG/GIF/BMP/WebP to native 4-level .xth + visual PNG preview
+xteink wallpaper ./photo.jpg --dither-algo atkinson --contrast 12 --preview ./preview.png
+
+# Prepare and push straight to your X4Pro in one command
+xteink wallpaper ./photo.jpg --send
+
+# 1-bit monochrome .xtg for crisp line art or diagrams
+xteink wallpaper ./sketch.png --format xtg --fit contain --bg white --sharpen 20
+```
+
+See the [Wallpaper guide](docs/wallpaper.md) for all tuning flags.
+
+---
+
+## Agent & MCP setup
+
+Sign in once in your own terminal (`xteink login`) so credentials never enter chat logs. By design, `xteink mcp` exposes **no `login` tool**.
+
+### MCP server
 
 ```bash
 # Claude Code
@@ -110,52 +226,29 @@ claude mcp add -s user xteink -- xteink mcp
 
 # Codex
 codex mcp add xteink -- xteink mcp
-```
 
-Optional guardrails:
-
-```bash
-# Restrict file uploads to a single folder
+# Sandboxed / read-only variants
 xteink mcp --allow-dir ~/Books
-
-# Read-only mode (whoami, list_devices, list_tasks only)
 xteink mcp --read-only
 ```
 
-Exposed MCP tools:
-- `whoami`
-- `list_devices`
-- `list_tasks`
-- `send_file` *(disabled in `--read-only`)*
-- `send_url` *(disabled in `--read-only`)*
-- `send_text` *(disabled in `--read-only`)*
-- `cancel_task` *(disabled in `--read-only`)*
+Exposed MCP tools: `whoami`, `list_devices`, `list_tasks`, `list_books`, `get_bookmarks`, `export_reading`, plus write tools `send_file`, `send_url`, `send_text`, `prep_wallpaper`, and `cancel_task` (hidden in `--read-only`).
 
-### CLI JSON Mode & Exit Codes
+### Claude Code plugin & `SKILL.md`
 
-Every command supports `--json` returning:
+This repo includes `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `skills/xteink-cli/SKILL.md`:
 
-```json
-{
-  "ok": true,
-  "data": { ... }
-}
+```text
+/plugin marketplace add ewijaya/xteink-cli
+/plugin install xteink-cli@xteink-cli-marketplace
 ```
 
-or on error:
+### JSON envelope & exit codes
 
-```json
-{
-  "ok": false,
-  "error": {
-    "code": "auth_expired",
-    "message": "XT-Cloud session expired or unauthorized; run `xteink login` to re-authenticate"
-  }
-}
-```
+Every CLI command supports `--json` returning `{ "ok": true, "data": ... }` or `{ "ok": false, "error": { "code": "...", "message": "..." } }`:
 
 | Exit Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | Success |
 | `1` | General error |
 | `2` | Invalid usage / flags |
@@ -163,11 +256,24 @@ or on error:
 | `4` | Not authenticated or session expired |
 | `5` | Upstream XT-Cloud / OSS error |
 
-## Environment Variables
+---
+
+## Documentation
+
+| Guide | Covers |
+| --- | --- |
+| [Usage guide](docs/usage.md) | Regions (`cc`/`cn`), auth methods, file routing, reading & export |
+| [Terminal interface](docs/tui.md) | `xteink tui` tabs, filters, bookmark viewer, keybindings |
+| [Wallpaper prep](docs/wallpaper.md) | Native `.xth`/`.xtg` specs, dithering, fit modes, tuning |
+| [MCP server](docs/mcp.md) | Agent setup, `--allow-dir`, `--read-only`, tool schemas |
+
+---
+
+## Environment variables
 
 | Variable | Purpose |
-|---|---|
-| `XTEINK_TOKEN` / `XT_TOKEN` | Bearer token override (for CI / headless environments) |
+| --- | --- |
+| `XTEINK_TOKEN` / `XT_TOKEN` | Bearer token override (CI / headless) |
 | `XTEINK_REGION` | Region override (`cc` or `cn`) |
 | `XTEINK_BASE_URL` | Custom API origin override |
 | `XTEINK_CONFIG_DIR` | Override `~/.config/xteink-cli` |
@@ -175,10 +281,11 @@ or on error:
 
 ## Roadmap
 
-- [x] **v0.1:** Email/password & token login, OS Keychain storage, `doctor`, `devices`, `send` (file/URL/text), `tasks`, `--json`, `mcp` server, `SKILL.md`
-- [ ] **v0.2:** Interactive TUI (`xteink tui`), `install.sh`, Homebrew tap release automation
-- [ ] **v0.3:** Export reading progress, bookmarks, and notebooks to Markdown/JSON
+- [x] **v0.1** — Auth (email/password + OAuth token), Keychain storage, `doctor`, `devices`, `send` (files, URLs, notes), `tasks`, `--json`, `mcp`, `SKILL.md`
+- [x] **v0.2** — Interactive Bubble Tea TUI (`xteink tui`), `docs/` guides, logo branding & TUI preview
+- [x] **v0.3** — Reading progress & bookmarks (`books`, `bookmarks`, `export` to Markdown/split vault/JSON), pure-Go native `.xth`/`.xtg` wallpaper prep (`wallpaper`)
+- [ ] **v0.4** — Tagged GitHub Release binaries via GoReleaser + `ewijaya/homebrew-tap` formula publishing
 
 ## License
 
-MIT
+[MIT](LICENSE)

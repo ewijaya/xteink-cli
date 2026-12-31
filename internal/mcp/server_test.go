@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/ewijaya/xteink-cli/internal/api"
+	"github.com/ewijaya/xteink-cli/internal/export"
+	"github.com/ewijaya/xteink-cli/internal/wallpaper"
 )
 
 type fakeService struct {
@@ -47,6 +49,26 @@ func (f *fakeService) ListTasks(ctx context.Context, device *api.Device, status,
 
 func (f *fakeService) CancelTask(ctx context.Context, taskID string, device *api.Device) error {
 	return nil
+}
+
+func (f *fakeService) ListBooks(ctx context.Context, search string, finishedOnly bool) (*api.ReadingBooksResponse, error) {
+	return &api.ReadingBooksResponse{
+		Success: true,
+		Total:   1,
+		Books:   []api.ReadingBook{{BookName: "Dune.epub", ProgressPercent: 42, DurationSeconds: 3600}},
+	}, nil
+}
+
+func (f *fakeService) GetBookmarks(ctx context.Context, bookQuery string, includeEmpty bool) (string, []api.Bookmark, error) {
+	return "Dune.epub", []api.Bookmark{{ID: "b1", ChapterTitle: "Ch 1", Content: "Fear is the mind-killer."}}, nil
+}
+
+func (f *fakeService) ExportReading(ctx context.Context, bookFilter string, bookmarksOnly, includeEmpty bool) (*export.LibraryExport, error) {
+	return &export.LibraryExport{TotalBooks: 1, TotalBookmarks: 1}, nil
+}
+
+func (f *fakeService) PrepWallpaper(ctx context.Context, inputPath, outPath string, opts wallpaper.Options, send bool, device *api.Device, saveTo string) (map[string]any, error) {
+	return map[string]any{"output": outPath, "format": opts.Format, "width": opts.Width, "height": opts.Height}, nil
 }
 
 func TestMCPToolsAndSecurityBoundaries(t *testing.T) {
