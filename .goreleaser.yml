@@ -41,9 +41,12 @@ checksum:
 
 brews:
   - name: xteink-cli
+    directory: Formula
+    skip_upload: "{{ if .Env.HOMEBREW_TAP_TOKEN }}false{{ else }}true{{ end }}"
     repository:
       owner: ewijaya
       name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
     homepage: https://github.com/ewijaya/xteink-cli
     description: "An unofficial XTEINK XT-Cloud CLI and MCP server for you and your AI agents"
     license: MIT

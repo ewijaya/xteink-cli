@@ -63,7 +63,7 @@ Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK re
 go install github.com/ewijaya/xteink-cli/cmd/xteink@latest
 ```
 
-### Homebrew (once tagged release is published)
+### Homebrew (macOS / Linux)
 
 ```bash
 brew install ewijaya/tap/xteink-cli
