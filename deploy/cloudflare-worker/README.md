@@ -31,7 +31,11 @@ npx wrangler secret put XT_REGION                # cc (overseas) or cn (China)
 
 ## 4. Connect your assistant
 
-- **Remote MCP (Streamable HTTP):** `https://xteink-relay.<your-subdomain>.workers.dev/mcp` with header `Authorization: Bearer <xtr_...>`
+- **ChatGPT Dots / Claude Duet (Remote MCP with built-in OAuth 2.1 + PKCE):**
+  - Open **Plugins → Add → Add custom MCP server**
+  - **Server URL:** `https://xteink-relay.<your-subdomain>.workers.dev/mcp`
+  - **Authentication:** `OAuth` (no manual client ID needed; supports RFC 9728 / RFC 8414 / Dynamic Client Registration / PKCE S256)
+  - When redirected to the Worker's approval page in your browser, paste your `xtr_...` token once and click **Approve**.
   - Exposed tools: `send_url`, `send_book`, `list_tasks` only.
 - **CLI client mode:**
   ```bash
@@ -43,6 +47,6 @@ npx wrangler secret put XT_REGION                # cc (overseas) or cn (China)
 
 ## 5. Refresh or Revoke
 
-- **Revoke the assistant immediately:** rotate `RELAY_TOKEN_HASH` (or `npx wrangler secret delete RELAY_TOKEN_HASH`).
+- **Revoke the assistant immediately (revokes both direct AND OAuth tokens):** rotate `RELAY_TOKEN_HASH` (or `npx wrangler secret delete RELAY_TOKEN_HASH`).
 - **Revoke XT-Cloud access:** `npx wrangler secret delete XT_TOKEN` and run `xteink logout`.
 - **Refresh expired XT-Cloud JWT (~14 days):** sign in locally on your Mac (`xteink login`), then update `npx wrangler secret put XT_TOKEN`.
