@@ -1,0 +1,61 @@
+version: 2
+
+project_name: xteink-cli
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: xteink
+    main: ./cmd/xteink
+    binary: xteink
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/ewijaya/xteink-cli/internal/version.Version={{.Version}}
+      - -X github.com/ewijaya/xteink-cli/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/ewijaya/xteink-cli/internal/version.Date={{.Date}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "xteink_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+brews:
+  - name: xteink-cli
+    repository:
+      owner: ewijaya
+      name: homebrew-tap
+    homepage: https://github.com/ewijaya/xteink-cli
+    description: "An unofficial XTEINK XT-Cloud CLI and MCP server for you and your AI agents"
+    license: MIT
+    install: |
+      bin.install "xteink"
+    test: |
+      system "#{bin}/xteink", "version"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

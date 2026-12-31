@@ -1,0 +1,20 @@
+# Binaries
+/xteink
+/bin/
+/dist/
+
+# Test & coverage
+*.test
+*.out
+coverage.txt
+
+# Environment & secrets
+.env
+.env.*
+credentials.json
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

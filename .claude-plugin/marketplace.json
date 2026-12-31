@@ -1,0 +1,14 @@
+{
+  "name": "xteink-cli-marketplace",
+  "owner": {
+    "name": "ewijaya",
+    "url": "https://github.com/ewijaya"
+  },
+  "plugins": [
+    {
+      "name": "xteink-cli",
+      "source": ".",
+      "description": "Send e-books, web articles, images, fonts, and notes to your XTEINK e-reader via XT-Cloud."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "xteink-cli",
+  "version": "0.1.0",
+  "description": "Send e-books, web articles, images, fonts, and notes to your XTEINK e-reader via XT-Cloud.",
+  "author": {
+    "name": "ewijaya",
+    "url": "https://github.com/ewijaya"
+  },
+  "repository": "https://github.com/ewijaya/xteink-cli",
+  "license": "MIT",
+  "skills": [
+    "./skills/xteink-cli"
+  ],
+  "mcpServers": {
+    "xteink": {
+      "command": "xteink",
+      "args": ["mcp"]
+    }
+  }
+}
