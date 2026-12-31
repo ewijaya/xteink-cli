@@ -22,6 +22,7 @@ const (
 type CLIError struct {
 	Code     string `json:"code"`
 	Message  string `json:"message"`
+	Data     any    `json:"-"`
 	ExitCode int    `json:"-"`
 	Err      error  `json:"-"`
 }
@@ -83,6 +84,7 @@ func WriteError(stdout, stderr io.Writer, jsonMode bool, err error) int {
 	exitCode := ExitError
 	msg := err.Error()
 
+	var data any
 	var cliErr *CLIError
 	if errors.As(err, &cliErr) {
 		if cliErr.Code != "" {
@@ -94,13 +96,15 @@ func WriteError(stdout, stderr io.Writer, jsonMode bool, err error) int {
 		if cliErr.Message != "" {
 			msg = cliErr.Message
 		}
+		data = cliErr.Data
 	}
 
 	if jsonMode {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(Envelope{
-			OK: false,
+			OK:   false,
+			Data: data,
 			Error: &ErrorBody{
 				Code:    code,
 				Message: msg,

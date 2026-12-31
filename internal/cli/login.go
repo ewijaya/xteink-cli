@@ -472,13 +472,15 @@ func newDoctorCmd(app *App) *cobra.Command {
 				"checks":  checks,
 			}
 			if app.JSON {
-				if err := output.WriteJSON(app.Stdout, summary); err != nil {
-					return err
-				}
 				if hasFail {
-					return output.NewError(output.ExitError, "doctor_failed", "one or more checks failed", nil)
+					return &output.CLIError{
+						Code:     "doctor_failed",
+						Message:  "one or more doctor checks failed",
+						Data:     summary,
+						ExitCode: output.ExitError,
+					}
 				}
-				return nil
+				return output.WriteJSON(app.Stdout, summary)
 			}
 
 			for _, ch := range checks {
