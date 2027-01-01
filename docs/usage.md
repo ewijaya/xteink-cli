@@ -76,6 +76,16 @@ xteink send ./book.epub --to "/Reading/SciFi"
 xteink send ./book.epub --to "/Reading/Dune.epub"
 ```
 
+### Sending several files
+
+`xteink send ./books/*.epub` keeps going when one file fails. The files that worked are still queued. A summary of the failures goes to stderr. The command then exits non-zero with `partial_failure` (or `send_failed` if nothing was queued). With `--json`, the error envelope's `data` lists both `results` and `failures`. After an authentication error, the remaining files are marked `skipped` instead of being tried.
+
+Each file, URL, or note gets its own time limit: 10 minutes by default. For very large files or slow connections, raise it:
+
+```bash
+xteink send ./manga/*.xtcz --timeout 30m
+```
+
 ### Web Articles
 
 ```bash

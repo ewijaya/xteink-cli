@@ -207,7 +207,11 @@ func (c *Client) uploadToOSS(ctx context.Context, sig *UploadSignatureResponse, 
 	req.Header.Set("User-Agent", c.UserAgent)
 
 	c.logf("--> POST %s (OSS multipart %d bytes)", sig.Host, body.Len())
-	resp, err := c.HTTPClient.Do(req)
+	httpClient := c.UploadHTTPClient
+	if httpClient == nil {
+		httpClient = c.HTTPClient
+	}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return &APIError{Code: "upload_failed", Message: fmt.Sprintf("OSS upload network error: %v", err)}
 	}

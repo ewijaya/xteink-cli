@@ -30,6 +30,7 @@ Use `xteink` (with `--json` for structured parsing) or the `xteink mcp` tools to
    xteink send ./book.epub --device <device_id> --json
    ```
    Preview without uploading first with `--dry-run`.
+   With several files, one failure does not stop the rest: the command exits non-zero with `partial_failure` and the JSON error `data` lists `results` (queued) and `failures`. Retry only the paths in `failures`.
 
 3. **Send a web article or text note:**
    ```bash

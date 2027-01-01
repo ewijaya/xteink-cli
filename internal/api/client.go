@@ -48,9 +48,13 @@ type Client struct {
 	BaseURL    string
 	Token      string
 	HTTPClient *http.Client
-	Verbose    bool
-	LogWriter  io.Writer
-	UserAgent  string
+	// UploadHTTPClient sends file bytes to OSS. It has no overall timeout, so large
+	// files on slow links are bounded by the caller's context instead of a fixed 60s.
+	// Nil falls back to HTTPClient.
+	UploadHTTPClient *http.Client
+	Verbose          bool
+	LogWriter        io.Writer
+	UserAgent        string
 }
 
 // NewClient constructs a Client for baseURL and optional bearer token.
@@ -61,8 +65,16 @@ func NewClient(baseURL, token string) *Client {
 		HTTPClient: &http.Client{
 			Timeout: 60 * time.Second,
 		},
-		UserAgent: "xteink-cli/" + version.Version + " (+https://github.com/ewijaya/xteink-cli)",
+		UploadHTTPClient: newUploadHTTPClient(),
+		UserAgent:        "xteink-cli/" + version.Version + " (+https://github.com/ewijaya/xteink-cli)",
 	}
+}
+
+func newUploadHTTPClient() *http.Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	// Once the body is fully written, OSS should answer promptly.
+	tr.ResponseHeaderTimeout = 60 * time.Second
+	return &http.Client{Transport: tr}
 }
 
 type requestOptions struct {

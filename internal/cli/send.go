@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -26,6 +27,7 @@ func newSendCmd(app *App) *cobra.Command {
 		wait        bool
 		waitTimeout time.Duration
 		dryRun      bool
+		itemTimeout time.Duration
 	)
 
 	cmd := &cobra.Command{
@@ -62,12 +64,15 @@ func newSendCmd(app *App) *cobra.Command {
 				return output.NewError(output.ExitUsage, "conflicting_inputs", "choose only one of: file arguments, --url, or --text", nil)
 			}
 
-			timeout := 2 * time.Minute
-			if wait && waitTimeout > timeout {
-				timeout = waitTimeout + 30*time.Second
+			if itemTimeout <= 0 {
+				return output.NewError(output.ExitUsage, "invalid_timeout", "--timeout must be greater than zero", nil)
 			}
-			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
+			// Each file, URL, or note gets its own --timeout; device lookup and
+			// --wait polling have their own budgets.
+			baseCtx := cmd.Context()
+			ctx, cancel := context.WithTimeout(baseCtx, time.Minute)
 			defer cancel()
+			var failures []sendFailure
 
 			// Scoped relay mode (headless assistant -> VPS relay or Cloudflare Worker).
 			relayClient, rErr := app.loadRelayClient()
@@ -87,19 +92,30 @@ func newSendCmd(app *App) *cobra.Command {
 						return output.NewError(output.ExitUsage, "invalid_url", err.Error(), err)
 					}
 					clean := enableClean && !noClean
-					res, err := relayClient.SendURL(ctx, targetURL, saveTo, clean, summary)
-					if err != nil {
-						return mapError(err)
-					}
-					relayResults = append(relayResults, res)
-				} else {
-					for _, path := range args {
-						res, err := relayClient.SendFile(ctx, path, saveTo)
-						if err != nil {
-							return mapError(err)
+					if err := sendOne(baseCtx, itemTimeout, func(ictx context.Context) error {
+						res, sErr := relayClient.SendURL(ictx, targetURL, saveTo, clean, summary)
+						if sErr == nil {
+							relayResults = append(relayResults, res)
 						}
-						relayResults = append(relayResults, res)
+						return sErr
+					}); err != nil {
+						return err
 					}
+				} else {
+					var err error
+					failures, err = sendEach(baseCtx, args, itemTimeout, func(ictx context.Context, path string) error {
+						res, sErr := relayClient.SendFile(ictx, path, saveTo)
+						if sErr == nil {
+							relayResults = append(relayResults, res)
+						}
+						return sErr
+					})
+					if err != nil {
+						return err
+					}
+				}
+				if len(failures) > 0 {
+					return reportSendFailures(app, relayResults, failures, len(args))
 				}
 				if app.JSON {
 					if len(relayResults) == 1 {
@@ -147,12 +163,14 @@ func newSendCmd(app *App) *cobra.Command {
 					})
 				} else {
 					var res *api.PushResult
-					if err := app.withAutoRelogin(ctx, client, creds, func() error {
-						var pErr error
-						res, pErr = client.PushURL(ctx, dev, targetURL, saveTo, clean, summary)
-						return pErr
+					if err := sendOne(baseCtx, itemTimeout, func(ictx context.Context) error {
+						return app.withAutoRelogin(ictx, client, creds, func() error {
+							var pErr error
+							res, pErr = client.PushURL(ictx, dev, targetURL, saveTo, clean, summary)
+							return pErr
+						})
 					}); err != nil {
-						return mapError(err)
+						return err
 					}
 					results = append(results, res)
 				}
@@ -172,35 +190,38 @@ func newSendCmd(app *App) *cobra.Command {
 				}
 				fname := api.BuildTextFilename(title, time.Now())
 				var res *api.PushResult
-				if err := app.withAutoRelogin(ctx, client, creds, func() error {
-					var pErr error
-					res, pErr = client.PushBytes(ctx, api.PushBytesOptions{
-						Device:      dev,
-						Filename:    fname,
-						Data:        []byte(body),
-						Kind:        "text",
-						OverrideTo:  saveTo,
-						DryRun:      dryRun,
-						ContentType: "text/plain",
-						Prefix:      "uploads/book",
+				if err := sendOne(baseCtx, itemTimeout, func(ictx context.Context) error {
+					return app.withAutoRelogin(ictx, client, creds, func() error {
+						var pErr error
+						res, pErr = client.PushBytes(ictx, api.PushBytesOptions{
+							Device:      dev,
+							Filename:    fname,
+							Data:        []byte(body),
+							Kind:        "text",
+							OverrideTo:  saveTo,
+							DryRun:      dryRun,
+							ContentType: "text/plain",
+							Prefix:      "uploads/book",
+						})
+						return pErr
 					})
-					return pErr
 				}); err != nil {
-					return mapError(err)
+					return err
 				}
 				results = append(results, res)
 
 			default:
-				for _, path := range args {
-					var res *api.PushResult
-					if err := app.withAutoRelogin(ctx, client, creds, func() error {
-						var pErr error
-						res, pErr = client.PushFile(ctx, dev, path, saveTo, dryRun)
+				failures, err = sendEach(baseCtx, args, itemTimeout, func(ictx context.Context, path string) error {
+					return app.withAutoRelogin(ictx, client, creds, func() error {
+						res, pErr := client.PushFile(ictx, dev, path, saveTo, dryRun)
+						if pErr == nil {
+							results = append(results, res)
+						}
 						return pErr
-					}); err != nil {
-						return mapError(err)
-					}
-					results = append(results, res)
+					})
+				})
+				if err != nil {
+					return err
 				}
 			}
 
@@ -209,7 +230,9 @@ func newSendCmd(app *App) *cobra.Command {
 					if res.TaskID == "" {
 						continue
 					}
-					finalTask, wErr := waitForTask(ctx, client, dev, res.TaskID, 3*time.Second, waitTimeout)
+					wctx, wcancel := context.WithTimeout(baseCtx, waitTimeout+30*time.Second)
+					finalTask, wErr := waitForTask(wctx, client, dev, res.TaskID, 3*time.Second, waitTimeout)
+					wcancel()
 					if wErr != nil {
 						return mapError(wErr)
 					}
@@ -220,6 +243,9 @@ func newSendCmd(app *App) *cobra.Command {
 				}
 			}
 
+			if len(failures) > 0 && app.JSON {
+				return reportSendFailures(app, results, failures, len(args))
+			}
 			if app.JSON {
 				if len(results) == 1 {
 					return output.WriteJSON(app.Stdout, results[0])
@@ -245,6 +271,9 @@ func newSendCmd(app *App) *cobra.Command {
 						r.Status, extra, r.DeviceName, r.SavePath)
 				}
 			}
+			if len(failures) > 0 {
+				return reportSendFailures(app, results, failures, len(args))
+			}
 			return nil
 		},
 	}
@@ -259,5 +288,89 @@ func newSendCmd(app *App) *cobra.Command {
 	cmd.Flags().BoolVar(&wait, "wait", false, "Wait until the cloud task finishes (done/failed/cancelled)")
 	cmd.Flags().DurationVar(&waitTimeout, "wait-timeout", 5*time.Minute, "Maximum time to wait when --wait is set")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate input, compute MD5, and print target save_path without uploading")
+	cmd.Flags().DurationVar(&itemTimeout, "timeout", 10*time.Minute, "Maximum time to upload and queue each file, URL, or note")
 	return cmd
+}
+
+// sendFailure records one item of a multi-file send that did not go through.
+type sendFailure struct {
+	Path     string `json:"path"`
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+	exitCode int
+}
+
+// sendOne runs push under its own timeout and maps any error to a CLIError.
+func sendOne(ctx context.Context, timeout time.Duration, push func(context.Context) error) error {
+	itemCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	err := push(itemCtx)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(itemCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		return output.NewError(output.ExitUpstream, "timeout",
+			fmt.Sprintf("timed out after %s (raise --timeout for large files or slow connections)", timeout), err)
+	}
+	return mapError(err)
+}
+
+// sendEach sends every path, each under its own timeout, and keeps going when
+// one fails. A single path fails exactly as before (returned error, no
+// failures). After an auth error or cancellation the remaining paths are
+// reported as skipped, since they would fail the same way.
+func sendEach(ctx context.Context, paths []string, timeout time.Duration, push func(context.Context, string) error) ([]sendFailure, error) {
+	var failures []sendFailure
+	for i, path := range paths {
+		err := sendOne(ctx, timeout, func(ictx context.Context) error { return push(ictx, path) })
+		if err == nil {
+			continue
+		}
+		if len(paths) == 1 {
+			return nil, err
+		}
+		var cliErr *output.CLIError
+		if !errors.As(err, &cliErr) {
+			cliErr = output.NewError(output.ExitError, "error", err.Error(), err)
+		}
+		failures = append(failures, sendFailure{Path: path, Code: cliErr.Code, Message: cliErr.Message, exitCode: cliErr.ExitCode})
+		if cliErr.ExitCode == output.ExitAuth || ctx.Err() != nil {
+			for _, rest := range paths[i+1:] {
+				failures = append(failures, sendFailure{
+					Path:     rest,
+					Code:     "skipped",
+					Message:  "not attempted after earlier error: " + cliErr.Message,
+					exitCode: cliErr.ExitCode,
+				})
+			}
+			break
+		}
+	}
+	return failures, nil
+}
+
+// reportSendFailures prints failed items (human mode) and returns an error whose
+// JSON envelope carries both the items that were queued and the ones that failed.
+// The exit code is the first failure's, so auth and upstream errors keep theirs.
+func reportSendFailures[T any](app *App, results []T, failures []sendFailure, total int) error {
+	if !app.JSON {
+		for _, f := range failures {
+			fmt.Fprintf(app.Stderr, "Failed (%s): %s: %s\n", f.Code, f.Path, f.Message)
+		}
+	}
+	code := "partial_failure"
+	if len(results) == 0 {
+		code = "send_failed"
+	}
+	return &output.CLIError{
+		Code:     code,
+		Message:  fmt.Sprintf("%d of %d files failed; %d queued", len(failures), total, len(results)),
+		ExitCode: failures[0].exitCode,
+		Data: map[string]any{
+			"results":  results,
+			"count":    len(results),
+			"failures": failures,
+			"failed":   len(failures),
+		},
+	}
 }
