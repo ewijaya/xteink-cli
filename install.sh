@@ -34,6 +34,28 @@ trap 'rm -rf "$TMPDIR"' EXIT
 
 echo "Downloading ${URL}..."
 curl -fsSL "$URL" -o "${TMPDIR}/${ARCHIVE}"
+
+# Verify the archive against the release's checksums.txt before installing.
+curl -fsSL "https://github.com/${REPO}/releases/download/v${VERSION}/checksums.txt" -o "${TMPDIR}/checksums.txt"
+EXPECTED="$(awk -v f="$ARCHIVE" '$2 == f { print $1 }' "${TMPDIR}/checksums.txt")"
+if [ -z "$EXPECTED" ]; then
+  echo "No checksum for ${ARCHIVE} in checksums.txt; refusing to install." >&2
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "${TMPDIR}/${ARCHIVE}" | awk '{ print $1 }')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "${TMPDIR}/${ARCHIVE}" | awk '{ print $1 }')"
+else
+  echo "Neither sha256sum nor shasum found; cannot verify download. Refusing to install." >&2
+  exit 1
+fi
+if [ "$ACTUAL" != "$EXPECTED" ]; then
+  echo "Checksum mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL}); refusing to install." >&2
+  exit 1
+fi
+echo "Checksum verified."
+
 tar -xzf "${TMPDIR}/${ARCHIVE}" -C "$TMPDIR"
 
 if [ -w "$INSTALL_DIR" ]; then
