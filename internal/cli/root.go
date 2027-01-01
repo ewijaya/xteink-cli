@@ -71,6 +71,11 @@ Claude Code, Codex, and other AI agents.`,
 	root.PersistentFlags().StringVarP(&app.Device, "device", "d", "", "Target device ID, name, or alias")
 	root.PersistentFlags().BoolVarP(&app.Verbose, "verbose", "v", false, "Log HTTP requests to stderr (tokens redacted)")
 
+	// `xteink --version` prints the same line as `xteink version`. Only the long
+	// form exists because -v is --verbose.
+	root.Version = version.Full()
+	root.SetVersionTemplate("xteink {{.Version}}\n")
+
 	root.AddCommand(
 		newLoginCmd(app),
 		newLogoutCmd(app),

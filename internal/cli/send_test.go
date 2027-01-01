@@ -148,3 +148,17 @@ func TestSendOneReportsTimeout(t *testing.T) {
 		t.Fatalf("want timeout CLIError, got %v", err)
 	}
 }
+
+func TestCLIVersionFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr}
+	cmd := NewRootCmd(app)
+	cmd.SetOut(&stdout)
+	cmd.SetArgs([]string{"--version"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("--version failed: %v", err)
+	}
+	if !strings.HasPrefix(stdout.String(), "xteink ") {
+		t.Fatalf("unexpected --version output: %q", stdout.String())
+	}
+}
