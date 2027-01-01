@@ -10,6 +10,8 @@
 
 **An unofficial XTEINK XT-Cloud CLI, TUI, and MCP server for you and your AI agents.**
 
+English · [简体中文](README_zh.md)
+
 Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK reader (`X3`, `X4`, `X4Pro`) running stock **Licorice OS** via XT-Cloud, export your reading progress & bookmarks to Markdown/JSON, and connect your reader to Claude Code, Codex, and any MCP client.
 
 <p>
@@ -115,7 +117,7 @@ By default, login saves session tokens. Add `--remember` only if you want to sav
 
 **Google / Apple Sign-In accounts (no password):**
 
-Sign in at `https://xtcloud.xteink.com/device`, copy `localStorage.getItem('xt_token')` from DevTools Console, and import it securely:
+Sign in at `https://xtcloud.xteink.com/device` (or `https://www.xteink.cn/device` for China accounts), copy `localStorage.getItem('xt_token')` from DevTools Console, and import it securely. Quotes around the pasted value are fine:
 
 ```bash
 xteink login --token -
@@ -294,6 +296,7 @@ Every CLI command supports `--json` returning `{ "ok": true, "data": ... }` or `
 | `XTEINK_BASE_URL` | Custom API origin override |
 | `XTEINK_CONFIG_DIR` | Override `~/.config/xteink-cli` |
 | `XTEINK_NO_KEYRING` | Set `1` to disable the OS keyring. Saving then requires a writable managed secret directory. |
+| `XTEINK_LANG` | Language for prompts, common errors, and the TUI: `en` or `zh` (Simplified Chinese). Defaults to your locale (`LC_ALL`, `LC_MESSAGES`, `LANG`). `--json` output stays English. |
 
 ## Roadmap
 

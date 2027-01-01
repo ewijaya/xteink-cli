@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ewijaya/xteink-cli/internal/api"
+	"github.com/ewijaya/xteink-cli/internal/i18n"
 	"github.com/ewijaya/xteink-cli/internal/output"
 	"github.com/ewijaya/xteink-cli/internal/relay"
 	"github.com/spf13/cobra"
@@ -124,8 +125,7 @@ func newSendCmd(app *App) *cobra.Command {
 					return output.WriteJSON(app.Stdout, map[string]any{"results": relayResults, "count": len(relayResults)})
 				}
 				for _, r := range relayResults {
-					fmt.Fprintf(app.Stdout, "Queued via relay (%s) -> %s: %s (task_id=%s)\n",
-						r.Status, r.DeviceID, r.SavePath, r.TaskID)
+					fmt.Fprintln(app.Stdout, i18n.T("send.queued_relay", r.Status, r.DeviceID, r.SavePath, r.TaskID))
 				}
 				return nil
 			}
@@ -255,20 +255,17 @@ func newSendCmd(app *App) *cobra.Command {
 
 			for _, r := range results {
 				if r.DryRun {
-					fmt.Fprintf(app.Stdout, "[dry-run] %s -> %s (%s) path=%s size=%d md5=%s\n",
-						r.Kind, r.DeviceName, r.DeviceID, r.SavePath, r.FileSize, r.FileMD5)
+					fmt.Fprintln(app.Stdout, i18n.T("send.dry_run", r.Kind, r.DeviceName, r.DeviceID, r.SavePath, r.FileSize, r.FileMD5))
 					continue
 				}
 				extra := ""
 				if r.InstantUpload {
-					extra = " [instant]"
+					extra = i18n.T("send.instant")
 				}
 				if r.TaskID != "" {
-					fmt.Fprintf(app.Stdout, "Queued (%s)%s -> %s: %s (task_id=%s)\n",
-						r.Status, extra, r.DeviceName, r.SavePath, r.TaskID)
+					fmt.Fprintln(app.Stdout, i18n.T("send.queued", r.Status, extra, r.DeviceName, r.SavePath, r.TaskID))
 				} else {
-					fmt.Fprintf(app.Stdout, "Queued (%s)%s -> %s: %s\n",
-						r.Status, extra, r.DeviceName, r.SavePath)
+					fmt.Fprintln(app.Stdout, i18n.T("send.queued_no_task", r.Status, extra, r.DeviceName, r.SavePath))
 				}
 			}
 			if len(failures) > 0 {
@@ -355,7 +352,7 @@ func sendEach(ctx context.Context, paths []string, timeout time.Duration, push f
 func reportSendFailures[T any](app *App, results []T, failures []sendFailure, total int) error {
 	if !app.JSON {
 		for _, f := range failures {
-			fmt.Fprintf(app.Stderr, "Failed (%s): %s: %s\n", f.Code, f.Path, f.Message)
+			fmt.Fprintln(app.Stderr, i18n.T("send.failed", f.Code, f.Path, f.Message))
 		}
 	}
 	code := "partial_failure"

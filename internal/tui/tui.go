@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"github.com/ewijaya/xteink-cli/internal/api"
 	"github.com/ewijaya/xteink-cli/internal/config"
 	"github.com/ewijaya/xteink-cli/internal/export"
+	"github.com/ewijaya/xteink-cli/internal/i18n"
+	"github.com/mattn/go-runewidth"
 )
 
 type tabID int
@@ -112,7 +115,7 @@ func NewModel(b Backend) Model {
 		backend: b,
 		tab:     tabBooks,
 		loading: true,
-		status:  "Loading XT-Cloud workspace...",
+		status:  i18n.T("tui.loading"),
 		bmCount: map[string]int{},
 	}
 }
@@ -195,10 +198,10 @@ func (m Model) sendCmd() tea.Cmd {
 
 	return func() tea.Msg {
 		if dev == nil {
-			return actionResultMsg{err: fmt.Errorf("no bound device available")}
+			return actionResultMsg{err: errors.New(i18n.T("tui.err_no_bound_device"))}
 		}
 		if input == "" {
-			return actionResultMsg{err: fmt.Errorf("input cannot be empty")}
+			return actionResultMsg{err: errors.New(i18n.T("tui.err_empty_input"))}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -210,7 +213,7 @@ func (m Model) sendCmd() tea.Cmd {
 				return actionResultMsg{err: err}
 			}
 			return actionResultMsg{
-				status: fmt.Sprintf("Queued file %s -> %s (task %s)", res.Filename, dev.DisplayName(), res.TaskID),
+				status: i18n.T("tui.queued_file", res.Filename, dev.DisplayName(), res.TaskID),
 				reload: true,
 			}
 		case sendModeURL:
@@ -219,7 +222,7 @@ func (m Model) sendCmd() tea.Cmd {
 				return actionResultMsg{err: err}
 			}
 			return actionResultMsg{
-				status: fmt.Sprintf("Queued URL -> %s (task %s)", dev.DisplayName(), res.TaskID),
+				status: i18n.T("tui.queued_url", dev.DisplayName(), res.TaskID),
 				reload: true,
 			}
 		default:
@@ -236,7 +239,7 @@ func (m Model) sendCmd() tea.Cmd {
 				return actionResultMsg{err: err}
 			}
 			return actionResultMsg{
-				status: fmt.Sprintf("Queued note %s -> %s (task %s)", res.Filename, dev.DisplayName(), res.TaskID),
+				status: i18n.T("tui.queued_note", res.Filename, dev.DisplayName(), res.TaskID),
 				reload: true,
 			}
 		}
@@ -248,14 +251,14 @@ func (m Model) cancelTaskCmd(taskID string) tea.Cmd {
 	dev := m.activeDevice()
 	return func() tea.Msg {
 		if dev == nil {
-			return actionResultMsg{err: fmt.Errorf("no active device")}
+			return actionResultMsg{err: errors.New(i18n.T("tui.err_no_active_device"))}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := client.DeleteTask(ctx, taskID, dev); err != nil {
 			return actionResultMsg{err: err}
 		}
-		return actionResultMsg{status: "Cancelled task " + taskID, reload: true}
+		return actionResultMsg{status: i18n.T("tui.cancelled", taskID), reload: true}
 	}
 }
 
@@ -272,7 +275,7 @@ func (m Model) exportBookCmd(book api.ReadingBook) tea.Cmd {
 		if err := os.WriteFile(outName, []byte(md), 0o644); err != nil {
 			return actionResultMsg{err: err}
 		}
-		return actionResultMsg{status: fmt.Sprintf("Exported %q (%d bookmarks) -> ./%s", export.CleanBookTitle(book.BookName), len(bms), outName)}
+		return actionResultMsg{status: i18n.T("tui.exported", export.CleanBookTitle(book.BookName), len(bms), outName)}
 	}
 }
 
@@ -287,7 +290,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading = false
 		if msg.err != nil {
 			m.errMsg = msg.err.Error()
-			m.status = "Failed to load data"
+			m.status = i18n.T("tui.load_failed")
 			return m, nil
 		}
 		m.errMsg = ""
@@ -308,7 +311,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.backend.ActiveDevice = &d
 			}
 		}
-		m.status = fmt.Sprintf("Loaded %d books, %d tasks, %d device(s)", len(m.books), len(m.tasks), len(m.devices))
+		m.status = i18n.T("tui.loaded", len(m.books), len(m.tasks), len(m.devices))
 		return m, nil
 
 	case bookmarksLoadedMsg:
@@ -420,7 +423,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.sending = true
-			m.status = "Sending to XT-Cloud..."
+			m.status = i18n.T("tui.sending")
 			return m, m.sendCmd()
 		case "backspace":
 			if m.focusTitle {
@@ -469,7 +472,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "r":
 		m.loading = true
-		m.status = "Refreshing..."
+		m.status = i18n.T("tui.refreshing")
 		return m, m.loadAllCmd()
 	}
 
@@ -491,13 +494,13 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "enter":
 			if len(filtered) > 0 && m.bookCursor < len(filtered) {
 				bk := filtered[m.bookCursor]
-				m.status = "Loading bookmarks for " + export.CleanBookTitle(bk.BookName) + "..."
+				m.status = i18n.T("tui.loading_bookmarks", export.CleanBookTitle(bk.BookName))
 				return m, m.loadBookmarksCmd(bk.BookName)
 			}
 		case "e":
 			if len(filtered) > 0 && m.bookCursor < len(filtered) {
 				bk := filtered[m.bookCursor]
-				m.status = "Exporting Markdown..."
+				m.status = i18n.T("tui.exporting")
 				return m, m.exportBookCmd(bk)
 			}
 		}
@@ -515,7 +518,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "x", "d":
 			if len(m.tasks) > 0 && m.taskCursor < len(m.tasks) {
 				t := m.tasks[m.taskCursor]
-				m.status = "Cancelling task " + t.EffectiveID() + "..."
+				m.status = i18n.T("tui.cancelling", t.EffectiveID())
 				return m, m.cancelTaskCmd(t.EffectiveID())
 			}
 		}
@@ -538,7 +541,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					m.backend.Config.DefaultDevice = d.CanonicalID()
 					_ = m.backend.Config.Save()
 				}
-				m.status = fmt.Sprintf("Active device set to %s (%s)", d.DisplayName(), d.CanonicalID())
+				m.status = i18n.T("tui.device_set", d.DisplayName(), d.CanonicalID())
 				m.loading = true
 				return m, m.loadAllCmd()
 			}
@@ -562,7 +565,7 @@ func (m Model) View() string {
 	okStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
 	boxStyle := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("240")).Padding(0, 1).Width(maxInt(40, w-4))
 
-	devLabel := "no device"
+	devLabel := i18n.T("tui.no_device")
 	if d := m.activeDevice(); d != nil {
 		devLabel = fmt.Sprintf("%s (%dx%d)", d.DisplayName(), d.ScreenWidth, d.ScreenHeight)
 	}
@@ -570,7 +573,7 @@ func (m Model) View() string {
 		fmt.Sprintf("XTEINK XT-Cloud (%s)  |  %s  |  %s", m.backend.Region, m.backend.AccountLabel, devLabel),
 	)
 
-	tabNames := []string{"1 Books", "2 Send", "3 Tasks", "4 Devices"}
+	tabNames := []string{i18n.T("tui.tab_books"), i18n.T("tui.tab_send"), i18n.T("tui.tab_tasks"), i18n.T("tui.tab_devices")}
 	var tabs []string
 	for i, name := range tabNames {
 		if tabID(i) == m.tab {
@@ -597,7 +600,7 @@ func (m Model) View() string {
 
 	statusLine := okStyle.Render(m.status)
 	if m.errMsg != "" {
-		statusLine = errStyle.Render("Error: " + m.errMsg)
+		statusLine = errStyle.Render(i18n.T("tui.error_prefix") + m.errMsg)
 	}
 
 	footer := mutedStyle.Render(m.footerHelp())
@@ -613,10 +616,10 @@ func (m Model) renderBooksTab(boxStyle, mutedStyle lipgloss.Style) string {
 		if m.searchActive {
 			cursor = "_"
 		}
-		sb.WriteString(fmt.Sprintf("Filter: %s%s (%d matches)\n\n", m.searchQuery, cursor, len(filtered)))
+		sb.WriteString(i18n.T("tui.filter", m.searchQuery, cursor, len(filtered)) + "\n\n")
 	}
 	if len(filtered) == 0 {
-		sb.WriteString(mutedStyle.Render("No books loaded or matching filter."))
+		sb.WriteString(mutedStyle.Render(i18n.T("tui.no_books")))
 		return boxStyle.Render(sb.String())
 	}
 
@@ -637,7 +640,7 @@ func (m Model) renderBooksTab(boxStyle, mutedStyle lipgloss.Style) string {
 		bms := m.bmCount[bk.BookName]
 		bmBadge := ""
 		if bms > 0 {
-			bmBadge = fmt.Sprintf(" [%d bm]", bms)
+			bmBadge = i18n.T("tui.bm_badge", bms)
 		}
 		title := truncateText(export.CleanBookTitle(bk.BookName), maxInt(20, m.width-48))
 		line := fmt.Sprintf("%s%s %3d%%  %-7s  %s%s",
@@ -652,18 +655,18 @@ func (m Model) renderBooksTab(boxStyle, mutedStyle lipgloss.Style) string {
 
 func (m Model) renderBookmarksModal(boxStyle, mutedStyle lipgloss.Style) string {
 	var sb strings.Builder
-	sb.WriteString(lipgloss.NewStyle().Bold(true).Render("Bookmarks: "+export.CleanBookTitle(m.bmModalBook)) + "\n\n")
+	sb.WriteString(lipgloss.NewStyle().Bold(true).Render(i18n.T("tui.bookmarks_title")+export.CleanBookTitle(m.bmModalBook)) + "\n\n")
 	if len(m.bmModalItems) == 0 {
-		sb.WriteString(mutedStyle.Render("No text bookmarks saved for this book."))
+		sb.WriteString(mutedStyle.Render(i18n.T("tui.no_bookmarks")))
 	} else {
 		for i, bm := range m.bmModalItems {
 			if i >= 12 {
-				sb.WriteString(mutedStyle.Render(fmt.Sprintf("... and %d more (press 'e' on Books tab to export full Markdown)", len(m.bmModalItems)-12)))
+				sb.WriteString(mutedStyle.Render(i18n.T("tui.more_bookmarks", len(m.bmModalItems)-12)))
 				break
 			}
 			hdr := bm.ChapterTitle
 			if hdr == "" && bm.ChapterIndex > 0 {
-				hdr = fmt.Sprintf("Chapter %d", bm.ChapterIndex)
+				hdr = i18n.T("tui.chapter", bm.ChapterIndex)
 			}
 			sb.WriteString(fmt.Sprintf("%d. %s\n", i+1, mutedStyle.Render(hdr)))
 			sb.WriteString("   " + truncateText(strings.ReplaceAll(bm.Content, "\n", " "), maxInt(30, m.width-12)) + "\n\n")
@@ -674,7 +677,7 @@ func (m Model) renderBookmarksModal(boxStyle, mutedStyle lipgloss.Style) string 
 
 func (m Model) renderSendTab(boxStyle, mutedStyle lipgloss.Style) string {
 	var sb strings.Builder
-	modeNames := []string{"File Path", "Web URL", "Text Note"}
+	modeNames := []string{i18n.T("tui.mode_file"), i18n.T("tui.mode_url"), i18n.T("tui.mode_text")}
 	var pills []string
 	for i, name := range modeNames {
 		if sendMode(i) == m.mode {
@@ -683,7 +686,7 @@ func (m Model) renderSendTab(boxStyle, mutedStyle lipgloss.Style) string {
 			pills = append(pills, " "+name+" ")
 		}
 	}
-	sb.WriteString("Mode (Ctrl+T to cycle): " + strings.Join(pills, "  ") + "\n\n")
+	sb.WriteString(i18n.T("tui.mode_label") + strings.Join(pills, "  ") + "\n\n")
 
 	if m.mode == sendModeText {
 		tMark := " "
@@ -692,22 +695,22 @@ func (m Model) renderSendTab(boxStyle, mutedStyle lipgloss.Style) string {
 			tMark = ">"
 			bMark = " "
 		}
-		sb.WriteString(fmt.Sprintf("%s Title (optional, Tab to switch): %s\n", tMark, m.sendTitle))
-		sb.WriteString(fmt.Sprintf("%s Note text: %s_\n", bMark, m.sendInput))
+		sb.WriteString(fmt.Sprintf("%s %s: %s\n", tMark, i18n.T("tui.field_title"), m.sendTitle))
+		sb.WriteString(fmt.Sprintf("%s %s: %s_\n", bMark, i18n.T("tui.field_note"), m.sendInput))
 	} else if m.mode == sendModeURL {
-		sb.WriteString(fmt.Sprintf("> URL (https://...): %s_\n", m.sendInput))
+		sb.WriteString(fmt.Sprintf("> %s: %s_\n", i18n.T("tui.field_url"), m.sendInput))
 	} else {
-		sb.WriteString(fmt.Sprintf("> Local file path (EPUB/TXT/XTCZ/PNG/XTH/TTF): %s_\n", m.sendInput))
+		sb.WriteString(fmt.Sprintf("> %s: %s_\n", i18n.T("tui.field_file"), m.sendInput))
 	}
 
-	sb.WriteString("\n" + mutedStyle.Render("Press Enter or Ctrl+S to upload & queue to your active device. Press Esc to return to Books."))
+	sb.WriteString("\n" + mutedStyle.Render(i18n.T("tui.send_help")))
 	return boxStyle.Render(sb.String())
 }
 
 func (m Model) renderTasksTab(boxStyle, mutedStyle lipgloss.Style) string {
 	var sb strings.Builder
 	if len(m.tasks) == 0 {
-		sb.WriteString(mutedStyle.Render("No cloud tasks found for active device."))
+		sb.WriteString(mutedStyle.Render(i18n.T("tui.no_tasks")))
 		return boxStyle.Render(sb.String())
 	}
 	maxRows := m.visibleRows()
@@ -735,7 +738,7 @@ func (m Model) renderTasksTab(boxStyle, mutedStyle lipgloss.Style) string {
 func (m Model) renderDevicesTab(boxStyle, mutedStyle lipgloss.Style) string {
 	var sb strings.Builder
 	if len(m.devices) == 0 {
-		sb.WriteString(mutedStyle.Render("No bound devices found."))
+		sb.WriteString(mutedStyle.Render(i18n.T("tui.no_devices")))
 		return boxStyle.Render(sb.String())
 	}
 	activeID := ""
@@ -763,22 +766,22 @@ func (m Model) renderDevicesTab(boxStyle, mutedStyle lipgloss.Style) string {
 
 func (m Model) footerHelp() string {
 	if m.bmModalOpen {
-		return "Esc/Enter: close bookmarks"
+		return i18n.T("tui.footer_modal")
 	}
 	switch m.tab {
 	case tabBooks:
 		if m.searchActive {
-			return "Type to filter · Enter: apply · Esc: clear"
+			return i18n.T("tui.footer_search")
 		}
-		return "1-4/Tab: switch view · j/k: move · /: filter · Enter: bookmarks · e: export .md · r: refresh · q: quit"
+		return i18n.T("tui.footer_books")
 	case tabSend:
-		return "Ctrl+T: switch File/URL/Text · Enter/Ctrl+S: send · Ctrl+U: clear · Esc: back to Books"
+		return i18n.T("tui.footer_send")
 	case tabTasks:
-		return "1-4/Tab: switch view · j/k: move · x: cancel task · r: refresh · q: quit"
+		return i18n.T("tui.footer_tasks")
 	case tabDevices:
-		return "1-4/Tab: switch view · j/k: move · Enter: set default device · r: refresh · q: quit"
+		return i18n.T("tui.footer_devices")
 	default:
-		return "q: quit"
+		return i18n.T("tui.footer_default")
 	}
 }
 
@@ -825,12 +828,13 @@ func progressBar(pct, width int) string {
 	return "[" + strings.Repeat("█", filled) + strings.Repeat("░", width-filled) + "]"
 }
 
+// truncateText shortens s to at most max terminal columns. CJK characters take
+// two columns each, so counting runes would overflow lines with Chinese titles.
 func truncateText(s string, max int) string {
-	r := []rune(s)
-	if len(r) <= max || max < 4 {
+	if max < 4 || runewidth.StringWidth(s) <= max {
 		return s
 	}
-	return string(r[:max-1]) + "…"
+	return runewidth.Truncate(s, max, "…")
 }
 
 func maxInt(a, b int) int {

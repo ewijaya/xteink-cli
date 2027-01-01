@@ -14,8 +14,16 @@ import (
 	"time"
 
 	"github.com/ewijaya/xteink-cli/internal/auth"
+	"github.com/ewijaya/xteink-cli/internal/i18n"
 	"github.com/ewijaya/xteink-cli/internal/output"
 )
+
+// Human-readable output is localized; pin tests to English so they pass on
+// machines with a Chinese locale.
+func TestMain(m *testing.M) {
+	i18n.Set(i18n.EN)
+	os.Exit(m.Run())
+}
 
 func TestNormalizePastedToken(t *testing.T) {
 	cases := map[string]string{

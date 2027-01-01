@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/ewijaya/xteink-cli/internal/i18n"
 )
 
 // Semantic exit codes for scripts and AI agents.
@@ -111,7 +113,11 @@ func WriteError(stdout, stderr io.Writer, jsonMode bool, err error) int {
 			},
 		})
 	} else {
-		fmt.Fprintf(stderr, "Error (%s): %s\n", code, msg)
+		// Human mode only: translate static messages. JSON stays English.
+		if translated, ok := i18n.ErrorMessage(code); ok {
+			msg = translated
+		}
+		fmt.Fprintf(stderr, "%s (%s): %s\n", i18n.T("cli.error_label"), code, msg)
 	}
 	return exitCode
 }

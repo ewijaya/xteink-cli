@@ -26,6 +26,11 @@ In v0.2.0, saving requires a working OS keyring or a writable managed secret dir
 
 By default, `xteink login` uses `--region auto`, trying `cc` first and falling back to `cn`.
 
+Each region has its own web portal, where you sign in and can copy a browser token:
+
+- **Overseas (`cc`):** `https://xtcloud.xteink.com/device`
+- **China (`cn`):** `https://www.xteink.cn/device` (phone or email + password; no Google/Apple sign-in)
+
 ### Email / Phone + Password
 
 ```bash
@@ -49,12 +54,16 @@ printf '%s\n' "$XTEINK_PASSWORD" | xteink login --email you@example.com --passwo
 
 Accounts created exclusively via Google or Apple OAuth do not have an XT-Cloud password. Import your browser token instead:
 
-1. Sign in at `https://xtcloud.xteink.com/device`.
+1. Sign in at `https://xtcloud.xteink.com/device` (China accounts: `https://www.xteink.cn/device`).
 2. Open DevTools Console and copy `localStorage.getItem('xt_token')`.
 3. Run:
    ```bash
    xteink login --token -
    ```
+
+## Language
+
+Prompts, common error messages, and the TUI follow your locale: any `LC_ALL`, `LC_MESSAGES`, or `LANG` value starting with `zh` selects Simplified Chinese. Override with `XTEINK_LANG=zh` or `XTEINK_LANG=en`. `--json` output, error codes, flags, and `--help` text stay English. See [README_zh.md](../README_zh.md) for the Chinese README.
 
 ## Sending Content
 

@@ -15,7 +15,22 @@ const (
 
 	BaseURLOverseas = "https://api-prod.xteink.cc"
 	BaseURLChina    = "https://api-prod.xteink.cn"
+
+	// Web portals where users sign in and can copy their xt_token.
+	PortalURLOverseas = "https://xtcloud.xteink.com/device"
+	PortalURLChina    = "https://www.xteink.cn/device"
 )
+
+// PortalURL returns the XT-Cloud web portal for a region ("" if unknown).
+func PortalURL(region string) string {
+	switch region {
+	case RegionOverseas:
+		return PortalURLOverseas
+	case RegionChina:
+		return PortalURLChina
+	}
+	return ""
+}
 
 // Config holds non-secret user preferences stored in ~/.config/xteink-cli/config.json.
 type Config struct {

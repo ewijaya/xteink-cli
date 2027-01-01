@@ -13,6 +13,7 @@ import (
 	"github.com/ewijaya/xteink-cli/internal/api"
 	"github.com/ewijaya/xteink-cli/internal/auth"
 	"github.com/ewijaya/xteink-cli/internal/config"
+	"github.com/ewijaya/xteink-cli/internal/i18n"
 	"github.com/ewijaya/xteink-cli/internal/output"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -39,7 +40,8 @@ Email/password accounts:
 
 Google/Apple OAuth accounts (no password):
   xteink login --token -
-  (Copy localStorage.getItem('xt_token') from DevTools on xtcloud.xteink.com)`,
+  (Sign in at https://xtcloud.xteink.com/device, or https://www.xteink.cn/device
+   for China accounts, then copy localStorage.getItem('xt_token') from DevTools)`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 45*time.Second)
 			defer cancel()
@@ -74,7 +76,10 @@ Google/Apple OAuth accounts (no password):
 						nil,
 					)
 				}
-				tok, err := readSecret(app, "XT-Cloud xt_token: ", false)
+				if isInputTTY(app.Stdin) {
+					fmt.Fprintln(app.Stderr, i18n.T("login.token_hint", portalHint(regions)))
+				}
+				tok, err := readSecret(app, i18n.T("login.prompt_token"), false)
 				if err != nil {
 					return err
 				}
@@ -107,7 +112,7 @@ Google/Apple OAuth accounts (no password):
 					lastErr = uErr
 				}
 				if user == nil {
-					return output.NewError(output.ExitAuth, "token_invalid", fmt.Sprintf("could not verify token: %v", lastErr), lastErr)
+					return output.NewError(output.ExitAuth, "token_invalid", i18n.T("login.token_invalid", lastErr, portalHint(regions)), lastErr)
 				}
 
 				creds := &auth.Credentials{
@@ -123,7 +128,7 @@ Google/Apple OAuth accounts (no password):
 				if !isInputTTY(app.Stdin) {
 					return output.NewError(output.ExitUsage, "missing_email", "specify --email in non-interactive mode", nil)
 				}
-				fmt.Fprint(app.Stderr, "Email or phone: ")
+				fmt.Fprint(app.Stderr, i18n.T("login.prompt_user"))
 				line, err := readLine(app.Stdin)
 				if err != nil {
 					return output.NewError(output.ExitUsage, "read_error", err.Error(), err)
@@ -272,15 +277,15 @@ func finishLogin(ctx context.Context, app *App, creds *auth.Credentials, user *a
 			who += fmt.Sprintf(" (%s)", user.Email)
 		}
 	}
-	fmt.Fprintf(app.Stdout, "Signed in to XT-Cloud (%s) as %s\n", region, who)
-	fmt.Fprintf(app.Stdout, "Credentials saved to: %s\n", backend)
+	fmt.Fprintln(app.Stdout, i18n.T("login.signed_in", region, who))
+	fmt.Fprintln(app.Stdout, i18n.T("login.saved", backend))
 	if expiresAt != "" {
-		fmt.Fprintf(app.Stdout, "Session expires: %s\n", expiresAt)
+		fmt.Fprintln(app.Stdout, i18n.T("login.expires", expiresAt))
 	}
 	if len(devices) == 1 {
-		fmt.Fprintf(app.Stdout, "Default device: %s (%s)\n", devices[0].DisplayName(), devices[0].CanonicalID())
+		fmt.Fprintln(app.Stdout, i18n.T("login.default_device", devices[0].DisplayName(), devices[0].CanonicalID()))
 	} else if len(devices) > 1 {
-		fmt.Fprintf(app.Stdout, "Found %d bound devices. Run `xteink devices` to inspect and `xteink devices use <id>` to choose a default.\n", len(devices))
+		fmt.Fprintln(app.Stdout, i18n.T("login.many_devices", len(devices)))
 	}
 	return nil
 }
@@ -309,7 +314,7 @@ func newLogoutCmd(app *App) *cobra.Command {
 					"server_logged_out": serverLoggedOut,
 				})
 			}
-			fmt.Fprintln(app.Stdout, "Signed out and cleared local XT-Cloud credentials.")
+			fmt.Fprintln(app.Stdout, i18n.T("logout.done"))
 			return nil
 		},
 	}
@@ -519,6 +524,16 @@ func readLine(r io.Reader) (string, error) {
 		return "", err
 	}
 	return strings.TrimRight(line, "\r\n"), nil
+}
+
+// portalHint names the web portal(s) to copy a token from for the regions tried.
+func portalHint(regions []string) string {
+	if len(regions) == 1 {
+		if u := config.PortalURL(regions[0]); u != "" {
+			return u
+		}
+	}
+	return i18n.T("login.portal_any", config.PortalURLOverseas, config.PortalURLChina)
 }
 
 // normalizePastedToken cleans up a token copied from the browser: DevTools prints
