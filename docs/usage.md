@@ -6,6 +6,17 @@
 
 Custom firmwares that do not connect to XT-Cloud (such as **CrossPoint** or **CrossInk**) are **not supported** for cloud sending or syncing. (Offline `xteink wallpaper` conversion without `--send` still works locally to produce `.xth`/`.xtg` files.)
 
+## Upgrading from v0.1.0
+
+If keyring storage failed or was disabled, v0.1.0 could write session tokens to an unencrypted, owner-only file. With `login --remember`, the file could also contain your password.
+
+1. Upgrade to v0.2.0 or later and verify with `xteink version`.
+2. Check for `~/.config/xteink-cli/credentials.json` without printing or sharing it. If you set `XTEINK_CONFIG_DIR`, check that directory instead. Otherwise, if you set `XDG_CONFIG_HOME`, check its `xteink-cli` subdirectory.
+3. Remove the legacy `credentials.json` if present. Neither upgrading nor running `logout` on v0.2.0 removes it. If others may have accessed it, revoke affected sessions where possible and change any saved password.
+4. Run `xteink login` if needed. Check the reported storage backend.
+
+In v0.2.0, saving requires a working OS keyring or a writable managed secret directory (`XTEINK_SECRET_DIR` or `CREDENTIALS_DIRECTORY`). The CLI writes unencrypted JSON inside a configured directory. Use a protected secret mount and restrict access. If neither backend is available, saving fails.
+
 ## Authentication & Regions
 
 `xteink-cli` supports both XT-Cloud regions:
@@ -22,7 +33,7 @@ xteink login
 xteink login --email you@example.com --region cc
 ```
 
-To allow silent re-login when your ~14-day JWT expires, opt into keychain password storage:
+To allow silent re-login when your ~14-day JWT expires, opt into saving your password alongside the session tokens:
 
 ```bash
 xteink login --remember

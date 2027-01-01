@@ -57,13 +57,18 @@ Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK re
 🖼️ **Native e-ink wallpaper prep** — pure-Go resize, crop, tone tuning, Floyd-Steinberg / Atkinson dithering, and byte-accurate `.xth` (4-level grayscale) & `.xtg` (1-bit) encoding — zero external dependencies ([Wallpaper guide](docs/wallpaper.md))\
 🖥️ **Interactive terminal UI** — full-screen Bubble Tea workspace (`xteink tui`) for books, sending, cloud tasks, and devices ([TUI guide](docs/tui.md))\
 ☁️ **Cloud task queue** — inspect, watch (`--wait` / `tasks watch`), and cancel pending device deliveries\
-🔐 **Fail-closed secret storage** — stores tokens strictly in OS Keychain or managed secret stores (`systemd` `CREDENTIALS_DIRECTORY` / `XTEINK_SECRET_DIR`), failing safely instead of writing plaintext files; supports overseas (`cc`) & China (`cn`) regions\
+🔐 **Fail-closed secret storage** — stores tokens strictly in OS Keychain or managed secret stores (`systemd` `CREDENTIALS_DIRECTORY` / `XTEINK_SECRET_DIR`), refusing to save if neither is available; supports overseas (`cc`) & China (`cn`) regions\
 🛰️ **Headless scoped relay** — self-host `xteink relay serve` (VPS + Cloudflare Tunnel) or deploy the zero-VPS [Cloudflare Worker](deploy/cloudflare-worker/) so cloud assistants (**ChatGPT Dots**, **Claude Duet**) can push EPUBs/URLs and check tasks without ever seeing your XT-Cloud credentials ([Headless Relay guide](docs/headless-relay.md))\
 🤖 **AI Agent & MCP native** — stable `--json` envelope, semantic exit codes, local `xteink mcp` stdio server + scoped Remote MCP (`/mcp`), and bundled `SKILL.md` ([MCP guide](docs/mcp.md))
 
 ---
 
 ## Install
+
+> [!WARNING]
+> **Upgrading from v0.1.0?** If the OS keyring failed or was disabled, v0.1.0 could save tokens and, with `--remember`, your password in an unencrypted file. Avoid `--remember` on v0.1.0. Upgrade to **v0.2.0 or later** and [check for leftover credentials](docs/usage.md#upgrading-from-v010). Upgrading does not remove the old file.
+>
+> The relay and stricter storage checks require v0.2.0 or later. Run `xteink version` to check your installation.
 
 ### Go install (macOS / Linux / Windows)
 
@@ -75,6 +80,8 @@ go install github.com/ewijaya/xteink-cli/cmd/xteink@latest
 
 ```bash
 brew install ewijaya/tap/xteink-cli
+# Already installed?
+# brew update && brew upgrade ewijaya/tap/xteink-cli
 ```
 
 ### Install script (macOS / Linux)
@@ -104,7 +111,7 @@ make build
 xteink login
 ```
 
-Add `--remember` to let `xteink` store your password in the OS Keychain for automatic silent re-login when your ~14-day JWT expires.
+By default, login saves session tokens. Add `--remember` only if you want to save your password alongside them for automatic re-login. [Storage options and upgrade instructions](docs/usage.md#upgrading-from-v010)
 
 **Google / Apple Sign-In accounts (no password):**
 
@@ -286,14 +293,14 @@ Every CLI command supports `--json` returning `{ "ok": true, "data": ... }` or `
 | `XTEINK_REGION` | Region override (`cc` or `cn`) |
 | `XTEINK_BASE_URL` | Custom API origin override |
 | `XTEINK_CONFIG_DIR` | Override `~/.config/xteink-cli` |
-| `XTEINK_NO_KEYRING` | Set `1` to force `0600` file storage instead of OS Keychain |
+| `XTEINK_NO_KEYRING` | Set `1` to disable the OS keyring. Saving then requires a writable managed secret directory. |
 
 ## Roadmap
 
 - [x] **v0.1** — Auth (email/password + OAuth token), Keychain storage, `doctor`, `devices`, `send` (files, URLs, notes), `tasks`, `--json`, `mcp`, `SKILL.md`
 - [x] **v0.2** — Interactive Bubble Tea TUI (`xteink tui`), `docs/` guides, logo branding & TUI preview
 - [x] **v0.3** — Reading progress & bookmarks (`books`, `bookmarks`, `export` to Markdown/split vault/JSON), pure-Go native `.xth`/`.xtg` wallpaper prep (`wallpaper`)
-- [x] **v0.4** — Published [release binaries](https://github.com/ewijaya/xteink-cli/releases/tag/v0.1.0) and the [Homebrew formula](https://github.com/ewijaya/homebrew-tap/blob/main/Formula/xteink-cli.rb) for v0.1.0. [GoReleaser workflow](.github/workflows/release.yml) configured for manual runs.
+- [x] **v0.4** — Published [release binaries](https://github.com/ewijaya/xteink-cli/releases/latest) and the [Homebrew formula](https://github.com/ewijaya/homebrew-tap/blob/main/Formula/xteink-cli.rb) for v0.2.0. [GoReleaser workflow](.github/workflows/release.yml) configured for manual runs.
 
 ## License
 

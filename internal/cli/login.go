@@ -30,7 +30,7 @@ func newLoginCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Sign in to XTEINK XT-Cloud (email/password or browser token)",
-		Long: `Sign in to XTEINK XT-Cloud and save your session locally (OS Keychain with 0600 file fallback).
+		Long: `Sign in to XTEINK XT-Cloud and save your session locally (OS keyring or configured managed secret directory).
 
 Email/password accounts:
   xteink login
@@ -206,7 +206,7 @@ Google/Apple OAuth accounts (no password):
 	cmd.Flags().StringVar(&regionFlag, "region", "auto", "Account region: auto, cc (overseas), or cn (China)")
 	cmd.Flags().StringVar(&tokenMode, "token", "", "Pass '-' to import xt_token securely from prompt/stdin (for Google/Apple OAuth users)")
 	cmd.Flags().BoolVar(&passwordStdin, "password-stdin", false, "Read password from stdin")
-	cmd.Flags().BoolVar(&remember, "remember", false, "Store password in keychain to allow automatic silent re-login when JWT expires")
+	cmd.Flags().BoolVar(&remember, "remember", false, "Store password with the session credentials to allow automatic silent re-login when JWT expires")
 	return cmd
 }
 
