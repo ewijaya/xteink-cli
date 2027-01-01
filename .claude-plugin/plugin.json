@@ -1,6 +1,6 @@
 {
   "name": "xteink-cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Send e-books, web articles, images, fonts, and notes to your XTEINK e-reader via XT-Cloud.",
   "author": {
     "name": "ewijaya",
