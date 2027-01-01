@@ -6,9 +6,10 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag (e.g. v0.3.0)"
-        required: false
+      verify_tap_only:
+        description: "Test Homebrew write access without publishing a release"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -17,18 +18,49 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - name: Require a version tag for publishing
+        if: ${{ !inputs.verify_tap_only && !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "::error::Select a version tag to publish a release."
+          exit 1
       - uses: actions/checkout@v4
+        if: ${{ !inputs.verify_tap_only }}
         with:
           fetch-depth: 0
       - uses: actions/setup-go@v5
+        if: ${{ !inputs.verify_tap_only }}
         with:
           go-version-file: go.mod
       - run: go test -race ./...
+        if: ${{ !inputs.verify_tap_only }}
+      - name: Create Homebrew tap installation token
+        id: tap
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
+          owner: ewijaya
+          repositories: homebrew-tap
+          permission-contents: write
+      - name: Verify tap write access with a temporary branch
+        if: inputs.verify_tap_only
+        env:
+          GH_TOKEN: ${{ steps.tap.outputs.token }}
+        run: |
+          set -euo pipefail
+          repo=repos/ewijaya/homebrew-tap
+          ref="heads/xteink-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sha=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          gh api "$repo/git/refs" -f ref="refs/$ref" -f sha="$sha" --silent
+          trap 'gh api --method DELETE "$repo/git/refs/$ref"' EXIT
+          test "$(gh api "$repo/git/ref/$ref" --jq .object.sha)" = "$sha"
+          echo "Verified $ref at $sha"
       - uses: goreleaser/goreleaser-action@v6
+        if: ${{ !inputs.verify_tap_only }}
         with:
           distribution: goreleaser
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_TOKEN: ${{ steps.tap.outputs.token }}
