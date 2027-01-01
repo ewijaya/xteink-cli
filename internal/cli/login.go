@@ -78,7 +78,7 @@ Google/Apple OAuth accounts (no password):
 				if err != nil {
 					return err
 				}
-				tok = strings.TrimPrefix(strings.TrimSpace(tok), "Bearer ")
+				tok = normalizePastedToken(tok)
 				if tok == "" {
 					return output.NewError(output.ExitUsage, "empty_token", "token cannot be empty", nil)
 				}
@@ -519,6 +519,28 @@ func readLine(r io.Reader) (string, error) {
 		return "", err
 	}
 	return strings.TrimRight(line, "\r\n"), nil
+}
+
+// normalizePastedToken cleans up a token copied from the browser: DevTools prints
+// localStorage values wrapped in quotes ('eyJ...' or "eyJ..."), and some users
+// copy the whole Authorization header value ("Bearer eyJ...").
+func normalizePastedToken(raw string) string {
+	tok := strings.TrimSpace(raw)
+	for {
+		prev := tok
+		if len(tok) >= 2 {
+			first, last := tok[0], tok[len(tok)-1]
+			if first == last && (first == '\'' || first == '"' || first == '`') {
+				tok = strings.TrimSpace(tok[1 : len(tok)-1])
+			}
+		}
+		if len(tok) >= 7 && strings.EqualFold(tok[:7], "bearer ") {
+			tok = strings.TrimSpace(tok[7:])
+		}
+		if tok == prev {
+			return tok
+		}
+	}
 }
 
 func readSecret(app *App, prompt string, requireTTY bool) (string, error) {
