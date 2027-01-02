@@ -16,6 +16,11 @@
 
 通过 XT-Cloud，把电子书、网页文章、笔记、字体和墨水屏壁纸发送到运行官方 **Licorice OS** 的 XTEINK 阅读器（`X3`、`X4`、`X4Pro`）；把阅读进度和书签导出为 Markdown/JSON；并把阅读器接入 Claude Code、Codex 以及任何 MCP 客户端。
 
+<p align="center">
+  <img src="docs/tui-preview-zh.png" width="100%" alt="xteink tui 书库中的阅读进度、阅读时长、书签数量和快捷键" /><br />
+  <em><code>xteink tui</code> 的书库界面，使用示例数据。</em>
+</p>
+
 > [!NOTE]
 > **非官方项目。** `xteink-cli` 是社区开发的 XT-Cloud 客户端，与 XTEINK 官方没有关联，也未获其认可。
 

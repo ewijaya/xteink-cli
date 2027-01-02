@@ -36,7 +36,8 @@ Send e-books, web articles, notes, fonts, and e-ink wallpapers to your XTEINK re
 </div>
 
 <p align="center">
-  <img src="docs/tui-preview.svg" width="100%" alt="xteink tui showing reading progress, tabs, and keyboard controls" />
+  <img src="docs/tui-preview.png" width="100%" alt="xteink tui showing reading progress, tabs, and keyboard controls" /><br />
+  <em>Books view in <code>xteink tui</code> with a sample library.</em>
 </p>
 
 > [!NOTE]
